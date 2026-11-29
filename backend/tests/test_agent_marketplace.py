@@ -48,3 +48,40 @@ def test_pdf_to_summary_to_translation_requires_user_execution():
     assert [t["capability"] for t in tasks] == ["extract_pdf", "summarize", "translate"]
     assert tasks[1]["depends_on"] == tasks[0]["id"]
     assert tasks[2]["depends_on"] == tasks[1]["id"]
+
+def test_failed_run_and_insufficient_balance_do_not_charge(client, db, test_user, auth_headers):
+    from app.db.models import CreditWallet
+    base = "/api/marketplace"
+    created = client.post(base + "/discoveries", headers=auth_headers, json={"request": "Analyze this CSV", "preferences": {"input_type": "csv"}}).json()
+    endpoint = base + "/discoveries/" + created["id"]
+    assert client.post(endpoint + "/confirm", headers=auth_headers).status_code == 200
+    body = {"task_id": "task-1", "agent_id": "data-scout", "mode": "paid", "request_key": str(uuid4())}
+    assert client.post(endpoint + "/execute", headers=auth_headers, data=body).status_code == 422
+    assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
+    db.get(CreditWallet, test_user.id).balance_units = 5
+    db.commit()
+    response = client.post(endpoint + "/execute", headers=auth_headers, data=body, files={"file": ("data.csv", b"a,b\n1,2\n3,4\n", "text/csv")})
+    assert response.status_code == 402
+    assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 0.5
+
+
+def test_discovery_is_private(client, db, auth_headers):
+    from app.db.models import User
+    from app.core.security import hash_password, create_access_token
+    base = "/api/marketplace"
+    original = client.post(base + "/discoveries", headers=auth_headers, json={"request": "Summarize this text"}).json()
+    other = User(email="other@example.com", full_name="Other", hashed_password=hash_password("password123"))
+    db.add(other)
+    db.commit()
+    headers = {"Authorization": "Bearer " + create_access_token({"sub": str(other.id)})}
+    assert client.get(base + "/discoveries/" + original["id"], headers=headers).status_code == 404
+    assert client.post(base + "/discoveries/" + original["id"] + "/confirm", headers=headers).status_code == 404
+    assert client.get(base + "/wallet", headers=headers).json()["balance"] == 200
+
+
+def test_budget_is_strict_and_speed_matters():
+    task = interpret("Summarize a text", "text")["tasks"][0]
+    assert [a["id"] for a in rank_agents(task, {"max_credits": 1.79, "quality_weight": 100, "speed_weight": 0})] == ["compact-summary"]
+    assert rank_agents(task, {"max_credits": 10, "quality_weight": 100, "speed_weight": 100})[0]["id"] == "compact-summary"
+    assert interpret("Write a high quality novel", "auto")["tasks"] == []
+    assert [t["capability"] for t in interpret("Summarize a French text", "text")["tasks"]] == ["summarize"]

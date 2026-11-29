@@ -38,7 +38,7 @@ def interpret(request: str, input_type: str = "auto") -> dict:
     pdf = input_type == "pdf" or (input_type == "auto" and bool(re.search(r"\b(pdf|paper|article|document)\b", lower)))
     csv = input_type == "csv" or (input_type == "auto" and bool(re.search(r"\b(csv|spreadsheet|dataset)\b", lower)))
     summarize = bool(re.search(r"summar|résum|key findings|digest|brief|overview|synth[èe]se|condense", lower))
-    translate = bool(re.search(r"translat|tradui|traduction|french|spanish|arabic|français|español|العربية", lower))
+    translate = bool(re.search(r"translat|tradui|traduction|(?:in|into|to|en)\s+(?:french|spanish|arabic|français|español|العربية)", lower))
     extract = bool(re.search(r"extract|extraire|extraction|parse|read.*pdf", lower))
     analyze = bool(re.search(r"analy[sz]|analys|statistic|correlat|quality|profil|missing", lower))
     tasks = []
@@ -53,9 +53,9 @@ def interpret(request: str, input_type: str = "auto") -> dict:
     summary_task = add("summarize", "text", pdf_task) if summarize else None
     if translate:
         add("translate", "text", summary_task or pdf_task)
-    if not tasks and extract:
+    if not tasks and extract and input_type == "auto":
         add("extract_pdf", "pdf")
-    if not tasks and analyze:
+    if not tasks and analyze and input_type == "auto" and re.search(r"\b(data|statistics|correlations|missing values)\b", lower):
         add("analyze_csv", "csv")
     language = next((label for label, words in [
         ("French", ("french", "français", "francais")),
@@ -73,7 +73,7 @@ def interpret(request: str, input_type: str = "auto") -> dict:
 
 
 def rank_agents(task: dict, preferences: dict) -> list[dict]:
-    candidates = [a for a in REGISTRY if task["capability"] in a.capabilities and task["input_type"] in a.accepts and a.price_units <= round(preferences["max_credits"] * 10)]
+    candidates = [a for a in REGISTRY if task["capability"] in a.capabilities and task["input_type"] in a.accepts and a.price_units / 10 <= preferences["max_credits"]]
     if not candidates:
         return []
     def scale(value, values, inverse=False):
@@ -83,7 +83,7 @@ def rank_agents(task: dict, preferences: dict) -> list[dict]:
         norm = (value - lo) / (hi - lo)
         return 1 - norm if inverse else norm
     q = preferences["quality_weight"] / 100
-    speed = preferences["speed_weight"] / 200  # at most 50% of the score
+    speed = preferences["speed_weight"] / 100
     output = []
     for agent in candidates:
         quality = scale(agent.quality, [a.quality for a in candidates])
