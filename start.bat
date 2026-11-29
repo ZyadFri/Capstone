@@ -68,7 +68,9 @@ echo  Backend  : http://localhost:8000
 echo  API docs : http://localhost:8000/docs
 echo ============================================
 echo.
-echo Two windows opened: backend and frontend.
+if /I "%~1"=="--sync" start "PROMPTLY GitHub sync" "%ComSpec%" /k call "%~dp0sync.bat"
+echo Backend and frontend windows are open.
+if /I "%~1"=="--sync" echo GitHub sync is enabled in a third window.
 echo Close them to stop the servers.
 echo.
 pause

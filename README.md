@@ -43,3 +43,9 @@ cd frontend && npm run build
 ## Docker development
 
 Copy `backend/.env.example` to `backend/.env` if it does not exist, then run `docker compose up --build` from the repository root. The frontend is available at http://localhost:5173 and the backend at http://localhost:8000.
+
+## Live GitHub sync (Windows, opt-in)
+
+Run `start.bat --sync` to start the app and an additional GitHub sync window. If both servers are already running, run `sync.bat` separately. The watcher checks the `capstone` remote's `main` branch every 10 seconds and fast-forwards a clean local `main` checkout only. It never resets, stashes or pushes local changes. Keep the sync window open, and close it to stop syncing. Only enable this for a repository whose contributors you trust: incoming code is run by the local development servers.
+
+Vite hot reload and Uvicorn reload pick up most source changes automatically. Refresh the browser if necessary. Dependency, environment or startup changes may require stopping the servers and watcher and rerunning `start.bat --sync`.
