@@ -7,12 +7,12 @@ echo "============================================"
 
 # --- Backend ---
 echo ""
-echo "[1/4] Setting up backend..."
+echo "[1/2] Setting up backend..."
 cd backend
 
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo "Created backend/.env — please add your ANTHROPIC_API_KEY"
+  echo "Created backend/.env with local development defaults"
 fi
 
 if [ ! -d venv ]; then
@@ -31,7 +31,7 @@ cd ..
 
 # --- Frontend ---
 echo ""
-echo "[2/4] Setting up frontend..."
+echo "[2/2] Setting up frontend..."
 cd frontend
 
 npm install --silent

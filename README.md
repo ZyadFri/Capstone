@@ -29,6 +29,8 @@ npm install
 npm run dev
 ```
 
+The bundled agents run locally without AI-provider API keys. For a fresh database, the default configuration uses `promptly.db`. Existing local `.env` files are not overwritten.
+
 Open http://localhost:5173. API documentation is available at http://localhost:8000/docs.
 
 ## Verification
@@ -37,3 +39,7 @@ Open http://localhost:5173. API documentation is available at http://localhost:8
 cd backend && python -m pytest -q
 cd frontend && npm run build
 ```
+
+## Docker development
+
+Copy `backend/.env.example` to `backend/.env` if it does not exist, then run `docker compose up --build` from the repository root. The frontend is available at http://localhost:5173 and the backend at http://localhost:8000.

@@ -1,0 +1,12 @@
+venv/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.env
+.env.*
+uploads/
+*.db
+*.sqlite
+*.sqlite3
+tests/

@@ -20,12 +20,12 @@ echo Node.js: %NODE_VER%
 
 REM --- Backend ---
 echo.
-echo [1/4] Setting up backend...
+echo [1/2] Setting up backend...
 cd backend
 
 if not exist .env (
     copy .env.example .env >nul
-    echo Created backend\.env - IMPORTANT: edit it and add your ANTHROPIC_API_KEY
+    echo Created backend\.env with local development defaults
 )
 
 if not exist venv (
@@ -46,13 +46,12 @@ cd ..
 
 REM --- Frontend ---
 echo.
-echo [2/4] Setting up frontend...
+echo [2/2] Setting up frontend...
 cd frontend
 
-if not exist node_modules (
-    echo Installing frontend packages...
-    call npm install
-)
+echo Installing frontend packages...
+call npm install
+if errorlevel 1 exit /b 1
 
 REM Start frontend in new window
 start "PROMPTLY Frontend :5173" cmd /k "cd /d %~dp0frontend && npm run dev"
