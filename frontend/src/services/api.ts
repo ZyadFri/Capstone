@@ -42,7 +42,7 @@ export interface MarketplaceAgent {
   trial_available: boolean; match_score?: number; selection_reason?: string
 }
 export interface DiscoveryTask {
-  id: string; capability: string; label: string; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
+  id: string; capability: string; label: string; objective?: string; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
@@ -50,7 +50,7 @@ export interface AgentRun {
 }
 export interface Discovery {
   id: string; request: string; preferences: Preferences; confirmed: boolean
-  interpretation: { tasks: DiscoveryTask[]; language: string | null; assumptions: string[]; method: string }
+  interpretation: { status?: 'ready' | 'clarification' | 'unsupported'; summary?: string; question?: string | null; tasks: DiscoveryTask[]; language: string | null; assumptions: string[]; method: string }
   groups: Array<{ task: DiscoveryTask; agents: MarketplaceAgent[] }>
   runs: AgentRun[]
 }

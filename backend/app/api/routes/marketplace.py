@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.database import get_db
 from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User
-from app.services.agent_orchestrator import AGENTS, REGISTRY, interpret, public_agent, rank_agents
+from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank_agents
+from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, execute_agent
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
@@ -95,8 +96,12 @@ def read_wallet(user: User = Depends(get_current_user), db: Session = Depends(ge
 @router.post("/discoveries", status_code=201)
 def discover(body: DiscoveryInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     prefs = body.preferences.model_dump()
+    try:
+        interpretation = interpret(body.request, prefs["input_type"])
+    except InterpreterError as exc:
+        raise HTTPException(503, str(exc)) from None
     row = DiscoveryRequest(id=str(uuid4()), user_id=user.id, request=body.request, preferences=prefs,
-                           interpretation=interpret(body.request, prefs["input_type"]), confirmed=False)
+                           interpretation=interpretation, confirmed=False)
     db.add(row)
     db.commit()
     return discovery_payload(db, row)
@@ -110,7 +115,7 @@ def get_discovery(discovery_id: str, user: User = Depends(get_current_user), db:
 @router.post("/discoveries/{discovery_id}/confirm")
 def confirm(discovery_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = owned_discovery(db, user.id, discovery_id)
-    if not row.interpretation["tasks"]:
+    if row.interpretation.get("status") not in (None, "ready") or not row.interpretation["tasks"]:
         raise HTTPException(422, "No supported tasks were identified")
     row.confirmed = True
     db.commit()

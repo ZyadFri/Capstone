@@ -1,5 +1,31 @@
 from uuid import uuid4
-from app.services.agent_orchestrator import interpret, rank_agents
+import pytest
+from app.services import llm_interpreter as llm
+from app.services.agent_orchestrator import rank_agents
+from app.services.llm_interpreter import interpret
+
+
+@pytest.fixture(autouse=True)
+def mock_interpretation_model(monkeypatch):
+    # Deterministic provider fixtures: no OpenAI calls or credentials in CI.
+    def reply(request, input_type):
+        responses = {
+            "Summarize this text": ("ready", [("summarize", None)], None),
+            "Summarize a text": ("ready", [("summarize", None)], None),
+            "Summarize a French text": ("ready", [("summarize", None)], None),
+            "Analyze this CSV": ("ready", [("analyze_csv", None)], None),
+            "Extract this PDF, summarize and translate to French": ("ready", [("extract_pdf", None), ("summarize", 0), ("translate", 1)], "French"),
+            "I need help": ("clarification", [], None),
+            "Book a flight": ("unsupported", [], None),
+            "Write a high quality novel": ("unsupported", [], None),
+        }
+        status, tasks, language = responses[request]
+        return llm.Interpretation(status=status, summary=request,
+            question="What would you like help with?" if status == "clarification" else None,
+            tasks=[llm.Task(capability=c, objective=c, depends_on=d) for c,d in tasks],
+            language=language, assumptions=[])
+    monkeypatch.setattr(llm, "_request_model", reply)
+
 
 
 def test_price_quality_tradeoff():
@@ -85,3 +111,12 @@ def test_budget_is_strict_and_speed_matters():
     assert rank_agents(task, {"max_credits": 10, "quality_weight": 100, "speed_weight": 100})[0]["id"] == "compact-summary"
     assert interpret("Write a high quality novel", "auto")["tasks"] == []
     assert [t["capability"] for t in interpret("Summarize a French text", "text")["tasks"]] == ["summarize"]
+
+def test_vague_request_never_selects_agent(client, auth_headers):
+    base = "/api/marketplace"
+    result = client.post(base + "/discoveries", headers=auth_headers, json={"request": "I need help"}).json()
+    assert result["interpretation"]["status"] == "clarification"
+    assert result["interpretation"]["question"]
+    assert not result["interpretation"]["tasks"] and not result["groups"]
+    assert client.post(base + "/discoveries/" + result["id"] + "/confirm", headers=auth_headers).status_code == 422
+    assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
