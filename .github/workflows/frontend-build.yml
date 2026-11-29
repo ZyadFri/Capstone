@@ -30,3 +30,18 @@ jobs:
 
       - name: Run frontend tests
         run: npm test
+
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Browser layout and interaction checks
+        run: node scripts/registry-visual.mjs
+
+      - name: Upload registry screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-visual
+          path: frontend/visual-output/
