@@ -46,7 +46,7 @@ def _request_model(request: str, input_type: str) -> Interpretation:
         "Identify only capabilities truly needed to accomplish the requested outcome, using the provided catalog. "
         "For a vague request (e.g. 'I need help', 'hello', 'help me'), return clarification, a specific helpful follow-up question, and zero tasks. "
         "If the goal is clear but cannot be fulfilled by the catalog, return unsupported, explain why, and return zero tasks. "
-"        "Polyglot supports complete fluent translation of text into French, Spanish or Arabic. If a request has unsupported essential parts, explain the limitation. "
+        "Polyglot supports complete fluent translation of text into French, Spanish or Arabic. If a request has unsupported essential parts, explain the limitation. "
         "For text tasks, when the user explicitly supplies source text, copy it verbatim into source_text, without task instructions or surrounding quote marks. For example, for Translate I eat an apple to Spanish, source_text is I eat an apple. Never translate or generate the source text yourself. Set source_text to null if the source is missing, if a file is needed, or if the task depends on an earlier result. "
         "Do not assume the user wants a summary, extraction, or analysis just because a word appears. "
         "A clear task such as summarizing a text can be ready even when the actual file or source text will be provided later. "
