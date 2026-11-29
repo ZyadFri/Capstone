@@ -11,7 +11,7 @@ PROMPTLY is an agent discovery marketplace. Users describe a goal, set price, qu
 - Each account starts with 200 virtual credits. Successful paid executions debit the wallet atomically and save results; failed runs do not charge. There is no real payment.
 - Prior outputs can be selected manually for related text tasks. The orchestrator never executes agents.
 
-The current registry contains PDF extraction, two extractive summarizers, glossary-based translation (not full fluent translation), and CSV analysis. Requests, wallets and successful runs persist in the configured database.
+The current registry contains PDF extraction, two extractive summarizers, LLM-powered translation, and CSV analysis. Requests, wallets and successful runs persist in the configured database.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-Agent execution remains local. Request interpretation uses the OpenAI API; configure a backend-only API key before making discovery requests. For a fresh database, the default configuration uses `promptly.db`. Existing local `.env` files are not overwritten.
+PDF extraction, summarization and CSV analysis execute locally; translation uses OpenAI. Request interpretation uses the OpenAI API; configure a backend-only API key before making discovery requests. For a fresh database, the default configuration uses `promptly.db`. Existing local `.env` files are not overwritten.
 
 Open http://localhost:5173. API documentation is available at http://localhost:8000/docs.
 
@@ -62,3 +62,5 @@ Set `OPENAI_API_KEY` in the ignored `backend/.env` file and optionally set `OPEN
 To test connectivity and model access locally on Windows, from the repository root run `cd backend` followed by `venv\\Scripts\\python.exe -m app.services.llm_interpreter`. The test checks that an ambiguous request produces a clarification; it does not display the API key. Automated CI uses mocked provider responses and needs no credentials.
 
 Windows quick setup: run `setup-openai.bat` to enter a key privately, save it only in the ignored backend environment file, and perform a live model test. After success, restart the application with `start.bat --sync`. The setup does not commit or transmit the key anywhere except the configured OpenAI API request.
+
+Run the live translation smoke test from backend: `venv\Scripts\python.exe -m app.services.translation_smoke_test`. It makes real OpenAI requests but does not spend virtual wallet credits.

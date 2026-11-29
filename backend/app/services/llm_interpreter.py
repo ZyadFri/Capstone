@@ -16,6 +16,7 @@ class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
     capability: Capability
     objective: str
+    source_text: str | None
     depends_on: int | None
 
 
@@ -45,7 +46,8 @@ def _request_model(request: str, input_type: str) -> Interpretation:
         "Identify only capabilities truly needed to accomplish the requested outcome, using the provided catalog. "
         "For a vague request (e.g. 'I need help', 'hello', 'help me'), return clarification, a specific helpful follow-up question, and zero tasks. "
         "If the goal is clear but cannot be fulfilled by the catalog, return unsupported, explain why, and return zero tasks. "
-        "Do not pretend a glossary translator can do full fluent translation. If a request has both supported and unsupported essential parts, explain that limitation and do not claim the complete goal is supported. "
+"        "Polyglot supports complete fluent translation of text into French, Spanish or Arabic. If a request has unsupported essential parts, explain the limitation. "
+        "For text tasks, when the user explicitly supplies source text, copy it verbatim into source_text, without task instructions or surrounding quote marks. For example, for Translate I eat an apple to Spanish, source_text is I eat an apple. Never translate or generate the source text yourself. Set source_text to null if the source is missing, if a file is needed, or if the task depends on an earlier result. "
         "Do not assume the user wants a summary, extraction, or analysis just because a word appears. "
         "A clear task such as summarizing a text can be ready even when the actual file or source text will be provided later. "
         "Use explicit input format if supplied; explain conflicts or ask a question rather than silently substituting an incompatible format. "
@@ -112,8 +114,10 @@ def interpret(request: str, input_type: str = "auto") -> dict:
             return empty("clarification", f"Your requested task requires {source.upper()} input. Should the source format be changed?")
         if not task.objective.strip():
             raise InterpreterError("The model returned an empty task objective. Please retry.")
+        supplied = task.source_text.strip() if task.source_text else ""
+        source_text = supplied if source == "text" and dep is None and supplied and supplied in request else None
         tasks.append({"id": f"task-{i+1}", "capability": task.capability,
-                      "label": LABELS[task.capability], "objective": task.objective,
+                      "label": LABELS[task.capability], "objective": task.objective, "source_text": source_text,
                       "input_type": source, "depends_on": f"task-{dep+1}" if dep is not None else None})
     if any(t["capability"] == "translate" for t in tasks) and not result.language:
         return empty("clarification", "Which supported target language do you want: French, Spanish, or Arabic?")

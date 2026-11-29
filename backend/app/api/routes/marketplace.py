@@ -13,7 +13,7 @@ from app.db.database import get_db
 from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User
 from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank_agents
 from app.services.llm_interpreter import InterpreterError, interpret
-from app.services.agent_execution import Asset, execute_agent
+from app.services.agent_execution import Asset, AgentProviderError, execute_agent
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
 MAX_FILE = 10 * 1024 * 1024
@@ -136,7 +136,7 @@ def safe_json(value):
 def run_agent(
     discovery_id: str, task_id: str = Form(...), agent_id: str = Form(...),
     mode: Literal["trial", "paid"] = Form(...), request_key: UUID = Form(...),
-    text: str = Form(default=""), language: Literal["French", "Spanish", "Arabic"] = Form(default="French"),
+    text: str = Form(default=""), language: Literal["French", "Spanish", "Arabic"] | None = Form(default=None),
     source_run_id: str = Form(default=""), file: UploadFile | None = File(default=None),
     user: User = Depends(get_current_user), db: Session = Depends(get_db),
 ):
@@ -169,6 +169,8 @@ def run_agent(
             raise HTTPException(413, "File must be nonempty and at most 10 MB")
         asset = Asset(file.filename, file.content_type or "", content)
     else:
+        if not text.strip() and not source_run_id:
+            text = task.get("source_text") or ""
         if source_run_id:
             source = db.get(AgentExecution, source_run_id)
             if not source or source.user_id != user.id or source.discovery_id != discovery_id or source.task_id != task["depends_on"]:
@@ -176,9 +178,12 @@ def run_agent(
             text = str(source.result.get("text") or source.result.get("summary") or source.result.get("translation") or "")
         if not text.strip() or len(text) > MAX_TEXT:
             raise HTTPException(422, "Provide 1–100,000 characters of source text")
+    language = language or row.interpretation.get("language") or "French"
     # The selector is not involved in execution. Only this explicitly requested agent runs.
     try:
         result = safe_json(execute_agent(agent_id, text, asset, language))
+    except AgentProviderError as exc:
+        raise HTTPException(503, f"{exc} No credits were charged.") from None
     except Exception:
         raise HTTPException(422, "The agent could not process this input. No credits were charged.") from None
 

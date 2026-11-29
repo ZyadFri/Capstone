@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 const agents = [
   { Icon: FileText, name: 'Paper to Dataset', body: 'Turn scientific PDFs from any discipline into structured, traceable data.', color: '#6842b8', bg: '#f1ecff' },
   { Icon: Sparkles, name: 'Signal Summary', body: 'Compress long material into evidence-grounded briefs and key findings.', color: '#8b1730', bg: '#f9e9ed' },
-  { Icon: Languages, name: 'Polyglot', body: 'Experimental glossary-based translation for supported technical terms.', color: '#2764a5', bg: '#eaf3ff' },
+  { Icon: Languages, name: 'Polyglot', body: 'Fluent AI translation into French, Spanish or Arabic.', color: '#2764a5', bg: '#eaf3ff' },
   { Icon: LineChart, name: 'Data Scout', body: 'Profile CSV files, surface quality issues, and find useful relationships.', color: '#17724b', bg: '#e8f6ef' },
 ]
 

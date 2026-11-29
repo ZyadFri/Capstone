@@ -20,7 +20,7 @@ REGISTRY = (
     AgentSpec("paper-dataset", "Paper to Dataset", "Extracts text, metadata, sections and page provenance from scientific PDFs.", ("extract_pdf",), ("pdf",), "document_text", 32, 0.85, 8, "violet"),
     AgentSpec("signal-summary", "Signal Summary", "Detailed extractive summary with up to five key sentences.", ("summarize",), ("text",), "summary", 18, 0.85, 4, "burgundy"),
     AgentSpec("compact-summary", "Compact Summary", "Budget-friendly extractive summary with up to two key sentences.", ("summarize",), ("text",), "summary", 11, 0.65, 2, "rose"),
-    AgentSpec("polyglot", "Polyglot", "Experimental glossary-based translation; replaces known terms, not full fluent translation.", ("translate",), ("text",), "translated_text", 14, 0.35, 3, "blue"),
+    AgentSpec("polyglot", "Polyglot", "Translates complete sentences and documents into French, Spanish or Arabic using an OpenAI language model.", ("translate",), ("text",), "translated_text", 14, 0.85, 3, "blue"),
     AgentSpec("data-scout", "Data Scout", "CSV profiling, missing values, descriptive statistics and correlations.", ("analyze_csv",), ("csv",), "data_analysis", 26, 0.85, 5, "green"),
 )
 AGENTS = {agent.id: agent for agent in REGISTRY}

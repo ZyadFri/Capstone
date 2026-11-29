@@ -42,7 +42,7 @@ export interface MarketplaceAgent {
   trial_available: boolean; match_score?: number; selection_reason?: string
 }
 export interface DiscoveryTask {
-  id: string; capability: string; label: string; objective?: string; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
+  id: string; capability: string; label: string; objective?: string; source_text?: string | null; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'

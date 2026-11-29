@@ -15,6 +15,7 @@ def mock_interpretation_model(monkeypatch):
             "Summarize a French text": ("ready", [("summarize", None)], None),
             "Analyze this CSV": ("ready", [("analyze_csv", None)], None),
             "Extract this PDF, summarize and translate to French": ("ready", [("extract_pdf", None), ("summarize", 0), ("translate", 1)], "French"),
+            "i need your help in translation a sentence: I eat an apple in spanish": ("ready", [("translate", None)], "Spanish"),
             "I need help": ("clarification", [], None),
             "Book a flight": ("unsupported", [], None),
             "Write a high quality novel": ("unsupported", [], None),
@@ -22,7 +23,7 @@ def mock_interpretation_model(monkeypatch):
         status, tasks, language = responses[request]
         return llm.Interpretation(status=status, summary=request,
             question="What would you like help with?" if status == "clarification" else None,
-            tasks=[llm.Task(capability=c, objective=c, depends_on=d) for c,d in tasks],
+            tasks=[llm.Task(capability=c, objective=c, depends_on=d, source_text="I eat an apple" if c == "translate" and d is None and "I eat an apple" in request else None) for c,d in tasks],
             language=language, assumptions=[])
     monkeypatch.setattr(llm, "_request_model", reply)
 
@@ -119,4 +120,36 @@ def test_vague_request_never_selects_agent(client, auth_headers):
     assert result["interpretation"]["question"]
     assert not result["interpretation"]["tasks"] and not result["groups"]
     assert client.post(base + "/discoveries/" + result["id"] + "/confirm", headers=auth_headers).status_code == 422
+    assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
+
+def test_translation_request_to_result(client, auth_headers, monkeypatch):
+    from app.services import agent_execution
+    from pydantic import SecretStr
+    import httpx
+    import json
+    monkeypatch.setattr(agent_execution.settings, "OPENAI_API_KEY", SecretStr("test-only"))
+    def translate(url, **kwargs):
+        payload = json.loads(kwargs["json"]["messages"][1]["content"])
+        assert payload == {"target_language": "Spanish", "source_text": "I eat an apple"}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": "Como una manzana."}}]})
+    monkeypatch.setattr(agent_execution.httpx, "post", translate)
+    base = "/api/marketplace"
+    request = "i need your help in translation a sentence: I eat an apple in spanish"
+    created = client.post(base + "/discoveries", headers=auth_headers, json={"request": request})
+    assert created.status_code == 201
+    d = created.json()
+    assert d["interpretation"]["status"] == "ready"
+    assert d["interpretation"]["language"] == "Spanish"
+    assert d["interpretation"]["tasks"][0]["source_text"] == "I eat an apple"
+    endpoint = base + "/discoveries/" + d["id"]
+    confirmed = client.post(endpoint + "/confirm", headers=auth_headers).json()
+    assert confirmed["groups"][0]["agents"][0]["id"] == "polyglot"
+    run = client.post(endpoint + "/execute", headers=auth_headers, data={"task_id": "task-1", "agent_id": "polyglot", "mode": "trial", "request_key": str(uuid4())})
+    assert run.status_code == 201, run.text
+    assert run.json()["result"]["translation"] == "Como una manzana."
+    assert run.json()["charged_credits"] == 0
+    assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
+    monkeypatch.setattr(agent_execution.httpx, "post", lambda *a, **kw: httpx.Response(429))
+    failed = client.post(endpoint + "/execute", headers=auth_headers, data={"task_id": "task-1", "agent_id": "polyglot", "mode": "paid", "request_key": str(uuid4())})
+    assert failed.status_code == 503
     assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
