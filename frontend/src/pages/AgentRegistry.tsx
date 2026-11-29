@@ -7,7 +7,7 @@ import { authError } from '../services/authErrors'
 import { useAuthStore } from '../store/auth'
 import './AgentRegistry.css'
 
-const categories = [{id:'all',label:'All',icon:Layers},{id:'documents',label:'Documents',icon:FileText},{id:'data',label:'Data',icon:Database},{id:'vision',label:'Vision',icon:Eye},{id:'audio',label:'Audio',icon:AudioLines},{id:'code',label:'Code',icon:Code2},{id:'math',label:'Math',icon:Sigma}]
+const categories = [{id:'all',label:'All',icon:Layers},{id:'documents',label:'Documents',icon:FileText},{id:'data',label:'Data',icon:Database},{id:'vision',label:'Vision',icon:Eye},{id:'audio',label:'Audio',icon:AudioWaveform},{id:'code',label:'Code',icon:Code2},{id:'math',label:'Math',icon:Sigma}]
 const featured = ['paper-dataset','signal-summary','code-check','data-scout','pixel-forge','audio-script']
 const requests: Record<string,string> = {
   'paper-dataset':'Extract the text and metadata from my scientific PDF.',
@@ -65,7 +65,7 @@ export default function AgentRegistry(){
   const avgQuality=active.length?Math.round(active.reduce((s,a)=>s+a.quality_estimate*100,0)/active.length):0
   const avgSpeed=active.length?Math.round(active.reduce((s,a)=>s+speed(a),0)/active.length):0
   const visible=useMemo(()=>{const items=agents.filter(a=>(category==='all'||a.category===category)&&(!savedOnly||saved.includes(a.id))&&(a.name+' '+a.description+' '+a.capabilities.join(' ')+' '+a.accepts.join(' ')).toLowerCase().includes(query.trim().toLowerCase()));return items.sort((a,b)=>{if(sort==='price')return a.credit_cost-b.credit_cost;if(sort==='quality')return b.quality_estimate-a.quality_estimate;if(sort==='speed')return speed(a)-speed(b);if(sort==='name')return a.name.localeCompare(b.name);const rank=(id:string)=>featured.includes(id)?featured.indexOf(id):featured.length;return rank(a.id)-rank(b.id)})},[agents,category,query,sort,savedOnly,saved])
-  const stats=[{icon:Layers,value:agents.length,label:'Agents'},{icon:Zap,value:active.length,label:'Available'},{icon:Star,value:avgQuality+' / 100',label:'Avg. quality'},{icon:ChartNoAxesColumn,value:'~'+avgSpeed+' sec',label:'Avg. speed'}]
+  const stats=[{icon:Layers,value:agents.length,label:'Agents'},{icon:Zap,value:active.length,label:'Available'},{icon:Star,value:avgQuality+' / 100',label:'Avg. quality'},{icon:BarChart3,value:'~'+avgSpeed+' sec',label:'Avg. speed'}]
   return <div className="registry-page">
     <header className="registry-hero">
       <div className="registry-ribbon" aria-hidden="true"><svg viewBox="0 0 900 200" preserveAspectRatio="none"><defs><linearGradient id="ribbon-fill" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#f7e5e9" stopOpacity="0"/><stop offset=".5" stopColor="#e6bcc9" stopOpacity=".62"/><stop offset="1" stopColor="#ad4f70" stopOpacity=".23"/></linearGradient><linearGradient id="ribbon-lines"><stop stopColor="#faf0f3" stopOpacity="0"/><stop offset=".5" stopColor="#d2a1b3" stopOpacity=".68"/><stop offset="1" stopColor="#fff" stopOpacity=".9"/></linearGradient></defs><path d="M0 200 C230 198 250 16 445 24 S740 115 900 -18 L900 70 C690 155 583 71 440 85 S250 210 0 200Z" fill="url(#ribbon-fill)"/>{Array.from({length:38},(_,i)=><path key={i} d={`M0 ${200+i*.35} C230 ${198+i*.25} 250 ${16+i*1.65} 445 ${24+i*1.65} S740 ${115+i*1.1} 900 ${-18+i*2.25}`} fill="none" stroke="url(#ribbon-lines)" strokeWidth=".7"/>)}</svg></div>
