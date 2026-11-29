@@ -1,7 +1,7 @@
 """The deliberately small persistence model for PROMPTLY."""
 
 from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from app.db.database import Base
 
 
@@ -23,3 +23,36 @@ class User(Base):
     @property
     def has_avatar(self) -> bool:
         return bool(self.avatar_path)
+
+# Money is virtual; integer tenths avoid floating-point balance drift.
+class CreditWallet(Base):
+    __tablename__ = "credit_wallets"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    balance_units = Column(Integer, nullable=False, default=2000)
+
+
+class DiscoveryRequest(Base):
+    __tablename__ = "discovery_requests"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    request = Column(Text, nullable=False)
+    preferences = Column(JSON, nullable=False)
+    interpretation = Column(JSON, nullable=False)
+    confirmed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AgentExecution(Base):
+    __tablename__ = "agent_executions"
+    __table_args__ = (UniqueConstraint("user_id", "request_key", name="uq_agent_execution_request"),)
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    discovery_id = Column(String(36), ForeignKey("discovery_requests.id"), nullable=False, index=True)
+    task_id = Column(String(30), nullable=False)
+    agent_id = Column(String(80), nullable=False)
+    mode = Column(String(10), nullable=False)
+    charged_units = Column(Integer, nullable=False)
+    trial_key = Column(String(120), unique=True, nullable=True)
+    request_key = Column(String(36), nullable=False)
+    result = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

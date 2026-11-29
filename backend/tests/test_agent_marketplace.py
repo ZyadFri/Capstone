@@ -1,58 +1,50 @@
-import time
-
-import pymupdf as fitz
-
-from app.services.agent_orchestrator import Asset, approve_run, create_plan, public_run
+from uuid import uuid4
+from app.services.agent_orchestrator import interpret, rank_agents
 
 
-def _pdf_asset() -> Asset:
-    document = fitz.open()
-    page = document.new_page()
-    page.insert_textbox(
-        fitz.Rect(50, 50, 545, 760),
-        "Cross-disciplinary climate adaptation\n\nAbstract\nThis study evaluates urban heat adaptation across energy, public health, and material science. "
-        "We compare reflective roofs with tree canopy interventions using a controlled longitudinal design. The results show a significant decrease in daytime temperature and energy demand. "
-        "The combined intervention produced the strongest improvement across all measured districts.\n\nIntroduction\nCities face increasing heat exposure.\n\nMethods\nSensors recorded temperature and energy demand.\n\nResults\nReflective roofs reduced peak temperature while trees improved nighttime cooling.\n\nConclusion\nCombined interventions were the most effective strategy.",
-        fontsize=11,
-    )
-    return Asset("climate-paper.pdf", "application/pdf", document.tobytes())
+def test_price_quality_tradeoff():
+    task = interpret("Summarize this text", "text")["tasks"][0]
+    prefs = {"max_credits": 10, "quality_weight": 0, "speed_weight": 0}
+    assert rank_agents(task, prefs)[0]["id"] == "compact-summary"
+    assert rank_agents(task, {**prefs, "quality_weight": 100})[0]["id"] == "signal-summary"
+    assert [a["id"] for a in rank_agents(task, {**prefs, "max_credits": 1.2, "quality_weight": 100})] == ["compact-summary"]
+    assert rank_agents(task, {**prefs, "max_credits": 0.5}) == []
 
 
-def _wait(run):
-    deadline = time.time() + 5
-    while run.status in {"queued", "running"} and time.time() < deadline:
-        time.sleep(0.03)
-    return run
+def test_explicit_confirmation_and_execution(client, auth_headers):
+    url = "/api/marketplace"
+    assert client.get(url + "/wallet", headers=auth_headers).json()["balance"] == 200
+    created = client.post(url + "/discoveries", headers=auth_headers, json={"request": "Summarize this text", "preferences": {"input_type": "text"}})
+    assert created.status_code == 201
+    data = created.json()
+    assert not data["confirmed"] and data["groups"] == []
+    endpoint = url + "/discoveries/" + data["id"]
+    body = {"task_id": "task-1", "agent_id": "compact-summary", "mode": "trial", "request_key": str(uuid4()), "text": "This is a meaningful source sentence containing useful information about research."}
+    assert client.post(endpoint + "/execute", headers=auth_headers, data=body).status_code == 409
+    assert client.post(endpoint + "/confirm", headers=auth_headers).status_code == 200
+    trial = client.post(endpoint + "/execute", headers=auth_headers, data=body)
+    assert trial.status_code == 201, trial.text
+    assert trial.json()["charged_credits"] == 0
+    assert trial.json()["result"]["type"] == "summary"
+    assert client.get(url + "/wallet", headers=auth_headers).json()["balance"] == 200
+    assert client.post(endpoint + "/execute", headers=auth_headers, data=body).json()["id"] == trial.json()["id"]
+    assert client.post(endpoint + "/execute", headers=auth_headers, data={**body, "request_key": str(uuid4())}).status_code == 409
+    paid_body = {**body, "mode": "paid", "request_key": str(uuid4())}
+    paid = client.post(endpoint + "/execute", headers=auth_headers, data=paid_body)
+    assert paid.status_code == 201, paid.text
+    assert paid.json()["charged_credits"] == 1.1
+    assert client.get(url + "/wallet", headers=auth_headers).json()["balance"] == 198.9
+    assert client.post(endpoint + "/execute", headers=auth_headers, data=paid_body).json()["id"] == paid.json()["id"]
+    assert client.get(url + "/wallet", headers=auth_headers).json()["balance"] == 198.9
+    assert client.get(url + "/executions/" + paid.json()["id"], headers=auth_headers).json()["result"]["type"] == "summary"
 
 
-def test_different_requests_select_different_agents():
-    pdf_run = create_plan(1, "Extract this scientific PDF", [_pdf_asset()])
-    csv_run = create_plan(1, "Analyze this CSV and report data quality", [Asset("trial.csv", "text/csv", b"dose,response\n1,4\n2,8\n")])
-
-    assert [step.agent_id for step in pdf_run.steps] == ["paper-dataset"]
-    assert [step.agent_id for step in csv_run.steps] == ["data-scout"]
-    assert pdf_run.credits != csv_run.credits
+def test_unsupported_request_is_not_invented():
+    assert interpret("Book a flight", "auto")["tasks"] == []
 
 
-def test_multistep_run_passes_real_outputs_between_agents():
-    run = create_plan(2, "Extract the paper, summarize the key findings, then translate the summary to French", [_pdf_asset()])
-
-    assert [step.agent_id for step in run.steps] == ["paper-dataset", "compact-summary", "polyglot"]
-    assert run.steps[1].depends_on == [run.steps[0].id]
-    assert run.steps[2].depends_on == [run.steps[1].id]
-
-    _wait(approve_run(run.id, 2))
-
-    assert run.status == "completed"
-    assert run.steps[0].output["pages"] == 1
-    assert run.steps[1].output["source_characters"] == run.steps[0].output["characters"]
-    assert run.steps[2].output["source_characters"] == len(run.steps[1].output["summary"])
-    assert run.result["final_artifact"]["language"] == "French"
-    assert public_run(run)["result"]["artifacts"][0]["type"] == "document_text"
-
-
-def test_approval_is_required_before_execution():
-    run = create_plan(3, "Summarize this note about a significant increase in research results", [])
-    assert run.status == "awaiting_approval"
-    assert run.steps[0].output is None
-
+def test_pdf_to_summary_to_translation_requires_user_execution():
+    tasks = interpret("Extract this PDF, summarize and translate to French", "pdf")["tasks"]
+    assert [t["capability"] for t in tasks] == ["extract_pdf", "summarize", "translate"]
+    assert tasks[1]["depends_on"] == tasks[0]["id"]
+    assert tasks[2]["depends_on"] == tasks[1]["id"]
