@@ -26,6 +26,9 @@ def mock_interpretation_model(monkeypatch):
             tasks=[llm.Task(capability=c, objective=c, depends_on=d, source_text="I eat an apple" if c == "translate" and d is None and "I eat an apple" in request else None) for c,d in tasks],
             language=language, assumptions=[])
     monkeypatch.setattr(llm, "_request_model", reply)
+    from app.services import agent_orchestrator
+    original = agent_orchestrator.availability
+    monkeypatch.setattr(agent_orchestrator, "availability", lambda aid: (True, None) if aid == "polyglot" else original(aid))
 
 
 

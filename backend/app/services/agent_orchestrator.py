@@ -37,7 +37,7 @@ REGISTRY = (
     AgentSpec("code-check", "CodeCheck", "Statically check Python code syntax and linting with Ruff; never execute submitted code.", ("check_code",), ("text",), "report", 12, 0.85, 2, "burgundy", "code"),
     AgentSpec("qr-studio", "QR Studio", "Generate a scannable QR code PNG from text or a URL.", ("qr_code",), ("text",), "file", 8, 0.95, 1, "burgundy", "code"),
     AgentSpec("voice-flow", "VoiceFlow", "Generate offline speech audio using installed system voices.", ("text_to_speech",), ("text",), "file", 18, 0.75, 8, "burgundy", "audio"),
-    AgentSpec("math-solver", "MathSolver", "Evaluate arithmetic, solve simple equations in x, differentiate or integrate elementary expressions.", ("math",), ("text",), "report", 13, 0.9, 3, "burgundy", "math"),
+    AgentSpec("math-solver", "MathSolver", "Evaluate arithmetic, solve simple equations in x, differentiate elementary expressions or integrate polynomials.", ("math",), ("text",), "report", 13, 0.9, 3, "burgundy", "math"),
     AgentSpec("text-insight", "TextInsight", "Count words, sentences and characters and find common terms.", ("text_stats",), ("text",), "report", 8, 0.9, 1, "burgundy", "documents"),
     AgentSpec("doc-forge", "DocForge", "Create DOCX or PDF files from supplied text.", ("make_document",), ("text",), "file", 18, 0.9, 3, "burgundy", "documents"),
     AgentSpec("unit-convert", "UnitConvert", "Convert a numeric quantity between compatible measurement units.", ("unit_convert",), ("text",), "report", 7, 0.95, 1, "burgundy", "math"),

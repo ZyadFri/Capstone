@@ -64,3 +64,11 @@ To test connectivity and model access locally on Windows, from the repository ro
 Windows quick setup: run `setup-openai.bat` to enter a key privately, save it only in the ignored backend environment file, and perform a live model test. After success, restart the application with `start.bat --sync`. The setup does not commit or transmit the key anywhere except the configured OpenAI API request.
 
 Run the live translation smoke test from backend: `venv\Scripts\python.exe -m app.services.translation_smoke_test`. It makes real OpenAI requests but does not spend virtual wallet credits.
+
+## Expanded utility marketplace
+
+28 registered agents include local PDF/image tools, CSV cleanup/charting, table conversion, Python linting, QR generation, math, text statistics, document generation, unit conversion, pattern masking, ZIP tools, VADER sentiment, offline speech, OCR and local vision/audio models. Results support downloadable files and image/audio previews. OpenAI-powered Deep Summary and Polyglot use the existing backend API key.
+
+Run `start.bat --sync` after updating to install the new standard requirements. OCR requires Tesseract with English language data (Windows installer or Linux package); offline speech uses Windows System.Speech or Linux eSpeak. BackgroundErase, AudioScript and ObjectVision require optional dependencies: `cd backend` then `venv\\Scripts\\python.exe -m pip install -r requirements-optional.txt`. These packages are large and models may download on first run. Agents requiring setup appear in the registry but are excluded from recommendations. YOLO/Ultralytics licensing needs review before commercial distribution. Local estimates are illustrative, not benchmark scores.
+
+Utility operation parameters are editable on the execution page. PDF merge expects a ZIP of PDFs. Math supports arithmetic, elementary derivatives, polynomial integration and polynomial equations up to degree four. Image previews and download files are generated locally; registry cover photography is sourced from Pexels and each card links to the original photo.

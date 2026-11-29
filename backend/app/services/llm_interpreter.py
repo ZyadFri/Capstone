@@ -110,7 +110,7 @@ def interpret(request: str, input_type: str = "auto") -> dict:
         source = INPUTS[task.capability]
         if dep is not None and (not 0 <= dep < i or source != "text" or result.tasks[dep].capability not in TEXT_OUTPUTS):
             raise InterpreterError("The model returned an incompatible task dependency. Please retry.")
-        if dep is None and input_type != "auto" and source != input_type and not (source == "table" and input_type == "csv"):
+        if dep is None and input_type != "auto" and source != input_type and source != "file" and not (source == "table" and input_type == "csv"):
             return empty("clarification", f"Your requested task requires {source.upper()} input. Should the source format be changed?")
         if not any(task.capability in a.capabilities for a in active_agents()):
             return empty("unsupported")

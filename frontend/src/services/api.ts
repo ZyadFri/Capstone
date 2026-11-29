@@ -30,8 +30,9 @@ export const authApi = {
   avatarUrl: (userId: number) => `${api.defaults.baseURL}/auth/users/${userId}/avatar`,
 }
 
+export type InputFormat = 'text' | 'pdf' | 'csv' | 'table' | 'image' | 'audio' | 'zip' | 'file'
 export interface Preferences {
-  input_type: 'auto' | 'text' | 'pdf' | 'csv'
+  input_type: 'auto' | InputFormat
   max_credits: number
   quality_weight: number
   speed_weight: number
@@ -39,10 +40,10 @@ export interface Preferences {
 export interface MarketplaceAgent {
   id: string; name: string; description: string; capabilities: string[]; accepts: string[]
   produces: string; credit_cost: number; quality_estimate: number; latency: string; accent: string
-  trial_available: boolean; match_score?: number; selection_reason?: string
+  category?: string; available?: boolean; setup?: string | null; trial_available: boolean; match_score?: number; selection_reason?: string
 }
 export interface DiscoveryTask {
-  id: string; capability: string; label: string; objective?: string; source_text?: string | null; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
+  id: string; capability: string; label: string; objective?: string; source_text?: string | null; input_type: InputFormat; depends_on: string | null
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
