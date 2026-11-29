@@ -1,4 +1,4 @@
-name: Backend Syntax Check
+name: Backend Checks
 
 on:
   push:
@@ -17,6 +17,17 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install dependencies
+        working-directory: backend
+        run: python -m pip install -r requirements.txt
+
       - name: Compile backend Python
         working-directory: backend
         run: python -m compileall -q app
+
+      - name: Run backend tests
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///:memory:
+          SECRET_KEY: ci-only-signing-key-not-for-production-123456
+        run: python -m pytest -q
