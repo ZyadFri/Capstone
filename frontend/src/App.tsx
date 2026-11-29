@@ -5,7 +5,7 @@ import { useAuthStore } from './store/auth'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
-import Marketplace from './pages/Marketplace'
+import Marketplace, { ReviewRequest, Recommendations, ExecuteAgent, ExecutionResult, AgentRegistry } from './pages/Marketplace'
 import ProfilePage from './pages/ProfilePage'
 import Register from './pages/Register'
 
@@ -54,6 +54,11 @@ export default function App() {
       <Route path="/register" element={token ? <Navigate to="/marketplace" replace /> : <Register />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route path="/marketplace" element={<Marketplace />} />
+        <Route path="/marketplace/review/:id" element={<ReviewRequest />} />
+        <Route path="/marketplace/recommendations/:id" element={<Recommendations />} />
+        <Route path="/marketplace/run/:id/:taskId/:agentId" element={<ExecuteAgent />} />
+        <Route path="/marketplace/results/:runId" element={<ExecutionResult />} />
+        <Route path="/agents" element={<AgentRegistry />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to={token ? '/marketplace' : '/'} replace />} />

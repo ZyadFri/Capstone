@@ -1,16 +1,17 @@
 # PROMPTLY
 
-PROMPTLY is a working AI agent marketplace. A user describes an outcome, attaches optional files, reviews a capability-matched execution plan and credit quote, then approves a real multi-agent run.
+PROMPTLY is an agent discovery marketplace. Users describe a goal, set price, quality and speed preferences, confirm the interpreted request, compare compatible agents and explicitly choose to run one.
 
-## What it does
+## Discovery and execution
 
-- Breaks natural-language requests into typed, dependency-aware steps.
-- Selects agents by capability, input compatibility, and cost.
-- Requires approval before execution.
-- Passes real artifacts between agents.
-- Tracks each step and combines the final result.
+- Step 1: describe the request and configure the per-run price cap, quality/price tradeoff, speed preference and expected input format.
+- Step 2: review and confirm rule-based interpretation; no execution or charge.
+- Step 3: compare capability-compatible, budget-filtered agents ranked by preference. Quality and latency are registry estimates, not benchmarks.
+- Step 4: choose a free trial or purchase a single run, provide the input and explicitly authorize execution. One successful free trial per account per agent.
+- Each account starts with 200 virtual credits. Successful paid executions debit the wallet atomically and save results; failed runs do not charge. There is no real payment.
+- Prior outputs can be selected manually for related text tasks. The orchestrator never executes agents.
 
-The shared registry currently includes Paper to Dataset, two summarization options, Polyglot translation, and Data Scout CSV analysis. The PDF agent is discipline-neutral and returns searchable text plus a structured database of metadata, sections, pages, and provenance.
+The current registry contains PDF extraction, two extractive summarizers, glossary-based translation (not full fluent translation), and CSV analysis. Requests, wallets and successful runs persist in the configured database.
 
 ## Run locally
 

@@ -1,225 +1,173 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowUp, BarChart3, Bot, Check, CheckCircle2, ChevronRight, CircleDollarSign,
-  Clock3, FileSpreadsheet, FileText, Languages, Loader2, Paperclip, Play, Search,
-  Sparkles, UploadCloud, X, Zap,
-} from 'lucide-react'
-import clsx from 'clsx'
-import toast from 'react-hot-toast'
-import { marketplaceApi, type MarketplaceAgent, type MarketplaceRun } from '../services/api'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Bot, Check, CheckCircle2, Coins, FileText, FlaskConical, Gauge, Loader2, Search, ShieldCheck, Sparkles, WalletCards } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { marketplaceApi, type AgentRun, type Discovery, type MarketplaceAgent, type Preferences } from '../services/api'
+import { authError } from '../services/authErrors'
+import { useWallet, walletChanged } from '../store/wallet'
 
-const accent: Record<string, { bg: string; text: string; border: string }> = {
-  violet: { bg: '#f1ecff', text: '#6842b8', border: '#ddd1fb' },
-  burgundy: { bg: '#f9e9ed', text: '#8b1730', border: '#edcbd4' },
-  rose: { bg: '#fff0f3', text: '#b6385a', border: '#f3d0da' },
-  blue: { bg: '#eaf3ff', text: '#2764a5', border: '#cfdef1' },
-  green: { bg: '#e8f6ef', text: '#17724b', border: '#cae8d9' },
+const defaults: Preferences = {input_type:'auto', max_credits:10, quality_weight:50, speed_weight:30}
+const panel = 'rounded-[22px] border border-[#e8dce0] bg-white p-5 shadow-[0_20px_55px_-42px_rgba(68,23,38,.62)] sm:p-7'
+const button = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#8b1730] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#741326] disabled:cursor-not-allowed disabled:opacity-45'
+const secondary = 'inline-flex items-center justify-center gap-2 rounded-xl border border-[#e8dce0] bg-white px-4 py-2.5 text-sm font-semibold text-[#7a1b2e] hover:bg-[#fff7f9] disabled:opacity-40'
+const label = 'block text-sm font-semibold text-[#30252a]'
+const input = 'w-full rounded-xl border border-[#dfd2d6] bg-[#fffdfd] px-3 py-2.5 text-sm outline-none focus:border-[#a85970]'
+const credits = (n: number) => Number(n.toFixed(1)).toLocaleString()
+const human = (s: string) => s.replace(/_/g, ' ')
+const examples = ['Summarize a research paper and translate the summary to French.', 'Analyze a CSV and find missing values and correlations.', 'Summarize a long text into an executive brief.']
+
+function Page({step, title, subtitle, children}: {step?: number; title: string; subtitle: string; children: ReactNode}) {
+  return <div className="mx-auto max-w-[1100px] space-y-6 pb-12">
+    <header className="rounded-[26px] border border-[#eadde1] bg-gradient-to-br from-white to-[#faedf1] p-6 sm:p-8">
+      <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.13em] text-[#9a5365]"><Sparkles size={14}/> PROMPTLY marketplace</p>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-[#241b1f] sm:text-4xl">{title}</h1>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{subtitle}</p>
+    </header>
+    {step !== undefined && <div className="grid grid-cols-4 gap-2" aria-label="Discovery progress">
+      {['Request','Review','Choose agent','Run'].map((name,i)=><div key={name} aria-current={i===step?'step':undefined} className={i===step?'rounded-xl border border-[#8b1730] bg-[#f9e9ed] p-3 text-[#8b1730]':'rounded-xl border border-[#e8dce0] bg-white p-3 text-slate-500'}><div className="flex items-center gap-2 text-xs font-bold"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f3e6e9] text-[#8b1730]">{i<step?<Check size={13}/>:i+1}</span><span className="break-words">{name}</span></div></div>)}
+    </div>}
+    {children}
+  </div>
 }
 
-const capabilityIcon: Record<string, React.ElementType> = {
-  extract_pdf: FileText,
-  summarize: Sparkles,
-  translate: Languages,
-  analyze_csv: BarChart3,
+function ErrorNote({message}: {message: string}) {
+  return message ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{message}</p> : null
 }
-
-const examples = [
-  'Extract this paper, summarize the key findings, then translate the summary to French.',
-  'Analyze this CSV and flag data quality issues and strong correlations.',
-  'Summarize this research note into a concise executive brief.',
-]
-
-function AgentGlyph({ agent, size = 'md' }: { agent: MarketplaceAgent | { accent?: string; name: string }; size?: 'sm' | 'md' }) {
-  const colors = accent[agent.accent || 'burgundy'] || accent.burgundy
-  return (
-    <div
-      className={clsx('flex shrink-0 items-center justify-center rounded-xl border font-display font-bold', size === 'sm' ? 'h-9 w-9 text-[13px]' : 'h-11 w-11 text-[15px]')}
-      style={{ background: colors.bg, color: colors.text, borderColor: colors.border }}
-    >
-      {agent.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2)}
-    </div>
-  )
-}
-
-function ResultPanel({ run }: { run: MarketplaceRun }) {
-  const artifact = run.result?.final_artifact
-  if (!artifact) return null
-  const findings = artifact.key_findings as string[] | undefined
-  const analysis = artifact.type === 'data_analysis'
-
-  return (
-    <section className="overflow-hidden rounded-[20px] border border-[#e6d8dc] bg-white shadow-[0_22px_55px_-38px_rgba(75,24,41,.6)]">
-      <div className="flex items-center justify-between border-b border-[#f0e7e9] bg-[linear-gradient(110deg,#fff,#fff8fa)] px-5 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e8f6ef] text-[#17724b]"><CheckCircle2 size={18} /></div>
-          <div><h2 className="text-[15px] font-bold text-[#241b1f]">Combined result</h2><p className="text-[11px] text-slate-500">Built from {run.steps.length} connected agent output{run.steps.length === 1 ? '' : 's'}</p></div>
-        </div>
-        <span className="rounded-full border border-[#cbe7da] bg-[#edf8f3] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] text-[#17724b]">Complete</span>
-      </div>
-      <div className="p-5">
-        {artifact.translation && <p className="whitespace-pre-wrap text-[14px] leading-7 text-[#344054]">{String(artifact.translation)}</p>}
-        {artifact.summary && <p className="text-[14px] leading-7 text-[#344054]">{String(artifact.summary)}</p>}
-        {findings && findings.length > 1 && (
-          <div className="mt-5 grid gap-2.5">
-            {findings.slice(0, 5).map((finding, index) => (
-              <div key={index} className="flex gap-3 rounded-xl border border-[#eee6e8] bg-[#fcfafb] px-3.5 py-3 text-[12px] leading-5 text-slate-600">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f4e7eb] text-[9px] font-bold text-[#8b1730]">{index + 1}</span>{finding}
-              </div>
-            ))}
-          </div>
-        )}
-        {analysis && (
-          <div>
-            <div className="grid grid-cols-3 gap-3">
-              {[['Rows', artifact.rows], ['Columns', artifact.columns], ['Quality', `${artifact.quality_score}%`]].map(([label, value]) => (
-                <div key={String(label)} className="rounded-xl border border-[#e8e1e3] bg-[#fcfafb] p-3"><p className="text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">{label}</p><p className="mt-1 text-xl font-bold text-[#2a2024]">{String(value)}</p></div>
-              ))}
-            </div>
-            <p className="mt-4 text-[12px] text-slate-600"><strong>Columns:</strong> {(artifact.column_names as string[]).join(', ')}</p>
-            {Object.keys((artifact.missing_values as object) || {}).length > 0 && <p className="mt-2 text-[12px] text-amber-700"><strong>Missing values:</strong> {JSON.stringify(artifact.missing_values)}</p>}
-          </div>
-        )}
-        {artifact.type === 'document_text' && (
-          <div><h3 className="font-display text-xl text-[#2a2024]">{String(artifact.title)}</h3><p className="mt-2 text-[12px] text-slate-500">{String(artifact.pages)} pages · {Number(artifact.characters).toLocaleString()} characters · {String(artifact.sections?.length || 0)} sections detected</p><p className="mt-4 line-clamp-6 whitespace-pre-wrap text-[13px] leading-6 text-slate-600">{String(artifact.abstract || artifact.text)}</p></div>
-        )}
-      </div>
-    </section>
-  )
+function Loading() { return <div className={panel}><Loader2 className="animate-spin text-[#8b1730]"/> <p className="mt-2 text-sm text-slate-500">Loading…</p></div> }
+function Back({to, children}: {to:string; children:ReactNode}) { return <Link to={to} className="inline-flex items-center gap-2 text-sm font-semibold text-[#8b1730]"><ArrowLeft size={15}/>{children}</Link> }
+function useDiscovery(id?: string) {
+  const [data,setData]=useState<Discovery|null>(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{let active=true; setData(null);setError(''); if(id) marketplaceApi.discovery(id).then(v=>{if(active)setData(v)}).catch(e=>{if(active)setError(authError(e,'Could not load request'))}); return ()=>{active=false}},[id])
+  return {data,error}
 }
 
 export default function Marketplace() {
-  const [agents, setAgents] = useState<MarketplaceAgent[]>([])
-  const [request, setRequest] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const [run, setRun] = useState<MarketplaceRun | null>(null)
-  const [planning, setPlanning] = useState(false)
-  const [approving, setApproving] = useState(false)
-  const [agentQuery, setAgentQuery] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => { marketplaceApi.agents().then(setAgents).catch(() => toast.error('Could not load the agent registry')) }, [])
-
-  useEffect(() => {
-    if (!run || !['queued', 'running'].includes(run.status)) return
-    const timer = window.setInterval(async () => {
-      try {
-        const next = await marketplaceApi.run(run.id)
-        setRun(next)
-        if (next.status === 'completed' || next.status === 'failed') window.clearInterval(timer)
-      } catch { window.clearInterval(timer) }
-    }, 450)
-    return () => window.clearInterval(timer)
-  }, [run?.id, run?.status])
-
-  const visibleAgents = useMemo(() => {
-    const query = agentQuery.trim().toLowerCase()
-    return agents.filter((agent) => !query || `${agent.name} ${agent.description} ${agent.capabilities.join(' ')}`.toLowerCase().includes(query))
-  }, [agents, agentQuery])
-
-  const makePlan = async () => {
-    if (!request.trim()) return toast.error('Describe the outcome you want')
-    setPlanning(true)
-    setRun(null)
-    try { setRun(await marketplaceApi.plan(request, files)) }
-    catch (error: any) { toast.error(error.response?.data?.detail || 'Could not build the plan') }
-    finally { setPlanning(false) }
-  }
-
-  const approve = async () => {
-    if (!run) return
-    setApproving(true)
-    try { setRun(await marketplaceApi.approve(run.id)) }
-    catch (error: any) { toast.error(error.response?.data?.detail || 'Could not start this run') }
-    finally { setApproving(false) }
-  }
-
-  const reset = () => { setRun(null); setRequest(''); setFiles([]) }
-
-  return (
-    <div className="space-y-6 pb-12">
-      <section className="relative overflow-hidden rounded-[26px] border border-[#eadde1] bg-[linear-gradient(120deg,#fff_0%,#fff8fa_58%,#faedf1_100%)] px-6 py-7 shadow-[0_24px_70px_-52px_rgba(87,26,45,.65)] lg:px-8">
-        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-[#e7ccd4] opacity-45" />
-        <div className="pointer-events-none absolute right-24 top-5 h-28 w-28 rounded-full bg-[#f7e8ec] opacity-70 blur-2xl" />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#9a5365]"><Zap size={12} fill="currentColor" /> PROMPTLY orchestrator</div>
-            <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-.025em] text-[#241b1f]">One request. The right agents.</h1>
-            <p className="mt-2 max-w-2xl text-[13px] leading-6 text-slate-600">Describe the outcome, attach your research, and review a transparent plan before any credits are used.</p>
-          </div>
-          <div className="flex gap-3">
-            <div className="rounded-xl border border-white/80 bg-white/70 px-4 py-2.5 shadow-sm backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Live agents</p><p className="mt-0.5 text-lg font-bold text-[#8b1730]">{agents.length}</p></div>
-            <div className="rounded-xl border border-white/80 bg-white/70 px-4 py-2.5 shadow-sm backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Registry</p><p className="mt-1 text-[12px] font-bold text-[#2d2528]">Capability matched</p></div>
-          </div>
-        </div>
+  const navigate=useNavigate()
+  const [params]=useSearchParams()
+  const editId=params.get('edit')
+  const [request,setRequest]=useState('')
+  const [preferences,setPreferences]=useState<Preferences>(defaults)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  useEffect(()=>{let active=true;if(editId)marketplaceApi.discovery(editId).then(d=>{if(active){setRequest(d.request);setPreferences(d.preferences)}}).catch(e=>{if(active)setError(authError(e,'Could not load previous request'))});return()=>{active=false}},[editId])
+  const setPref=<K extends keyof Preferences>(key:K,value:Preferences[K])=>setPreferences(p=>({...p,[key]:value}))
+  async function submit(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setError('');try{const d=await marketplaceApi.discover(request.trim(),preferences);navigate('/marketplace/review/'+d.id)}catch(e){setError(authError(e,'Could not interpret your request'))}finally{setBusy(false)}}
+  return <Page step={0} title="One request. The right agents." subtitle="Tell us what you want to accomplish and how you value price, quality and speed. Promptly will understand your request first; nothing runs yet.">
+    <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <section className={panel+' space-y-4'}>
+        <h2 className="text-lg font-semibold text-[#281d21]">What do you want to achieve?</h2>
+        <label className={label} htmlFor="request">Your request</label>
+        <textarea id="request" className={input+' min-h-[210px] resize-y leading-6'} value={request} onChange={e=>setRequest(e.target.value)} placeholder="Describe your task in natural language..." required minLength={3} maxLength={10000}/>
+        <div className="flex flex-wrap gap-2">{examples.map(example=><button type="button" key={example} onClick={()=>setRequest(example)} className="rounded-full border border-[#e8dce0] bg-[#fcfafb] px-3 py-2 text-xs text-slate-600 hover:border-[#a85970]">{example}</button>)}</div>
+        <label className={label} htmlFor="source">Expected input</label>
+        <select id="source" className={input} value={preferences.input_type} onChange={e=>setPref('input_type',e.target.value as Preferences['input_type'])}><option value="auto">Detect automatically</option><option value="text">Text</option><option value="pdf">PDF document</option><option value="csv">CSV dataset</option></select>
+        <p className="text-xs text-slate-500">You provide the actual text or file only after choosing an agent.</p>
       </section>
+      <section className={panel+' space-y-6'}>
+        <div><h2 className="text-lg font-semibold text-[#281d21]">Your preferences</h2><p className="mt-1 text-sm text-slate-500">Control how agents are ranked.</p></div>
+        <div><label className={label} htmlFor="budget">Maximum price per run (credits)</label><div className="mt-2 flex items-center gap-2"><Coins size={18} className="text-[#8b1730]"/><input id="budget" className={input} type="number" min=".1" max="200" step=".1" required value={preferences.max_credits || ''} onChange={e=>setPref('max_credits',Number(e.target.value))}/></div><p className="mt-2 text-xs text-slate-500">Agents above this limit are excluded, even if they have higher quality.</p></div>
+        <div><div className="flex items-center justify-between"><label className={label} htmlFor="quality">Price vs. quality</label><span className="rounded-full bg-[#f7e9ed] px-3 py-1 text-xs font-semibold text-[#8b1730]">{preferences.quality_weight}% quality</span></div><input id="quality" className="mt-3 w-full accent-[#8b1730]" type="range" min="0" max="100" step="5" value={preferences.quality_weight} onChange={e=>setPref('quality_weight',Number(e.target.value))}/><div className="flex justify-between text-xs text-slate-500"><span>Lowest price</span><span>Highest quality</span></div></div>
+        <div><div className="flex items-center justify-between"><label className={label} htmlFor="speed">Speed priority</label><span className="text-xs font-semibold text-[#8b1730]">{preferences.speed_weight}%</span></div><input id="speed" className="mt-3 w-full accent-[#8b1730]" type="range" min="0" max="100" step="5" value={preferences.speed_weight} onChange={e=>setPref('speed_weight',Number(e.target.value))}/><div className="flex justify-between text-xs text-slate-500"><span>Flexible</span><span>Fastest response</span></div></div>
+        <ErrorNote message={error}/><button disabled={busy||request.trim().length<3} type="submit" className={button+' w-full'}>{busy?<Loader2 size={16} className="animate-spin"/>:<Search size={16}/>} Understand my request <ArrowRight size={16}/></button>
+        <p className="text-center text-xs text-slate-500">Discovery is free. No agents are executed or credits deducted.</p>
+      </section>
+    </form>
+  </Page>
+}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,.75fr)]">
-        <div className="space-y-6">
-          <section className="rounded-[22px] border border-[#e8dce0] bg-white p-5 shadow-[0_20px_55px_-42px_rgba(68,23,38,.62)] lg:p-6">
-            <div className="mb-4 flex items-center justify-between"><div><h2 className="text-[15px] font-bold text-[#271e22]">What should PROMPTLY do?</h2><p className="mt-1 text-[11px] text-slate-500">Natural language is enough. The orchestrator handles the routing.</p></div>{run && <button onClick={reset} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#8b1730]"><X size={12} /> New request</button>}</div>
-            <div className="overflow-hidden rounded-[17px] border border-[#ddcdd2] bg-[#fffdfd] transition focus-within:border-[#b97787] focus-within:shadow-[0_0_0_3px_rgba(139,23,48,.08)]">
-              <textarea
-                value={request}
-                onChange={(event) => setRequest(event.target.value)}
-                disabled={Boolean(run)}
-                placeholder="e.g. Extract the attached paper, summarize its key findings, then translate the summary to French."
-                className="min-h-[126px] w-full resize-none bg-transparent px-4 py-4 text-[14px] leading-6 text-[#2d2528] outline-none placeholder:text-slate-400 disabled:opacity-70"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f0e8ea] bg-[#fcfafb] px-3 py-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <input ref={inputRef} type="file" multiple accept=".pdf,.csv,application/pdf,text/csv" className="hidden" onChange={(event) => setFiles(Array.from(event.target.files || []))} />
-                  <button disabled={Boolean(run)} onClick={() => inputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-[#e6dce0] bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 transition hover:border-[#cfaeb7] hover:text-[#8b1730] disabled:opacity-50"><Paperclip size={13} /> Attach PDF or CSV</button>
-                  {files.map((file) => <span key={file.name} className="flex max-w-[220px] items-center gap-1.5 rounded-lg bg-[#f5e9ec] px-2.5 py-2 text-[10px] font-semibold text-[#7e2b40]"><FileText size={11} /><span className="truncate">{file.name}</span></span>)}
-                </div>
-                <button disabled={planning || Boolean(run) || !request.trim()} onClick={makePlan} className="flex items-center gap-2 rounded-xl bg-[#8b1730] px-4 py-2.5 text-[11px] font-bold text-white shadow-[0_12px_24px_-16px_rgba(122,27,46,.9)] transition hover:bg-[#741326] disabled:cursor-not-allowed disabled:opacity-45">{planning ? <Loader2 size={13} className="animate-spin" /> : <ArrowUp size={13} />} Build plan</button>
-              </div>
-            </div>
-            {!run && <div className="mt-4 flex flex-wrap gap-2">{examples.map((example) => <button key={example} onClick={() => setRequest(example)} className="rounded-full border border-[#eee4e7] bg-[#fcfafb] px-3 py-1.5 text-[10px] text-slate-500 transition hover:border-[#d7bac2] hover:text-[#8b1730]">{example}</button>)}</div>}
-          </section>
+export function ReviewRequest(){
+  const {id}=useParams();const {data,error}=useDiscovery(id);const [busy,setBusy]=useState(false);const [submitError,setSubmitError]=useState('');const navigate=useNavigate()
+  async function confirm(){if(!data||busy)return;setBusy(true);setSubmitError('');try{await marketplaceApi.confirm(data.id);navigate('/marketplace/recommendations/'+data.id)}catch(e){setSubmitError(authError(e,'Could not confirm request'))}finally{setBusy(false)}}
+  return <Page step={1} title="Is this what you meant?" subtitle="Review the interpreted tasks and your preferences before we recommend any agents.">
+    <Back to={id?'/marketplace?edit='+id:'/marketplace'}>Edit your request</Back>
+    {error?<ErrorNote message={error}/>:!data?<Loading/>:<section className={panel+' space-y-5'}>
+      <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Original request</p><p className="mt-2 whitespace-pre-wrap text-sm text-[#30252a]">{data.request}</p></div>
+      <div><h2 className="text-lg font-semibold">What Promptly understood</h2><p className="mt-1 text-xs text-slate-500">Interpreted using the current rule-based capability matcher.</p></div>
+      {data.interpretation.tasks.length===0?<p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">No supported task found. Edit your request and try again.</p>:data.interpretation.tasks.map((task,i)=><div key={task.id} className="flex gap-4 rounded-xl border border-[#e8dce0] p-4"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f7e9ed] font-bold text-[#8b1730]">{i+1}</span><div><h3 className="font-semibold">{task.label}</h3><p className="mt-1 text-sm text-slate-500">Input: {task.input_type.toUpperCase()}{task.depends_on?' · Can use output from '+task.depends_on.replace('task-','task '):''}</p></div></div>)}
+      {data.interpretation.language&&<p className="text-sm"><strong>Target language:</strong> {data.interpretation.language}</p>}
+      {data.interpretation.assumptions.map(note=><p key={note} className="rounded-lg bg-[#faf5f7] p-3 text-xs text-slate-600">{note}</p>)}
+      <div className="grid gap-3 sm:grid-cols-3">{[['Max price',credits(data.preferences.max_credits)+' cr'],['Quality priority',data.preferences.quality_weight+'%'],['Speed priority',data.preferences.speed_weight+'%']].map(([k,v])=><div key={k} className="rounded-xl bg-[#fcf8f9] p-4"><p className="text-xs text-slate-500">{k}</p><p className="mt-1 font-semibold text-[#8b1730]">{v}</p></div>)}</div>
+      <ErrorNote message={submitError}/><div className="flex flex-wrap justify-end gap-3"><Link className={secondary} to={'/marketplace?edit='+data.id}>Edit request</Link><button className={button} disabled={busy||!data.interpretation.tasks.length} onClick={confirm}>{busy?<Loader2 className="animate-spin" size={16}/>:<CheckCircle2 size={16}/>} Confirm & find agents <ArrowRight size={16}/></button></div>
+    </section>}
+  </Page>
+}
 
-          {run && (
-            <section className="rounded-[22px] border border-[#e8dce0] bg-white p-5 shadow-[0_20px_55px_-42px_rgba(68,23,38,.62)] lg:p-6">
-              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div><div className="flex items-center gap-2"><h2 className="text-[15px] font-bold text-[#271e22]">Execution plan</h2><span className={clsx('rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.08em]', run.status === 'awaiting_approval' ? 'bg-[#fff4dd] text-[#8c5b08]' : run.status === 'completed' ? 'bg-[#e8f6ef] text-[#17724b]' : run.status === 'failed' ? 'bg-red-50 text-red-600' : 'bg-[#edf2ff] text-[#315a9b]')}>{run.status.replace('_', ' ')}</span></div><p className="mt-1 text-[11px] text-slate-500">Selected by capability, input compatibility, and cost.</p></div>
-                <div className="flex items-center gap-3 rounded-xl border border-[#eadde1] bg-[#fffafb] px-3.5 py-2"><CircleDollarSign size={16} className="text-[#8b1730]" /><div><p className="text-[9px] uppercase tracking-[.08em] text-slate-400">Credit quote</p><p className="text-[14px] font-bold text-[#2d2528]">{run.credits.toFixed(1)} credits</p></div></div>
-              </div>
-              <div className="space-y-2.5">
-                {run.steps.map((step, index) => {
-                  const Icon = capabilityIcon[step.capability] || Bot
-                  const matchedAgent = agents.find((agent) => agent.id === step.agent_id) || { name: step.agent_name, accent: 'burgundy' }
-                  return (
-                    <div key={step.id} className={clsx('relative rounded-[16px] border p-4 transition', step.status === 'running' ? 'border-[#c8b1ef] bg-[#fbf9ff]' : step.status === 'completed' ? 'border-[#cde6da] bg-[#fbfefc]' : 'border-[#ebe2e5] bg-[#fefdfd]')}>
-                      <div className="flex gap-3.5">
-                        <div className="relative"><AgentGlyph agent={matchedAgent} size="sm" />{step.status === 'completed' && <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#1f8a5c] text-white ring-2 ring-white"><Check size={9} /></span>}{step.status === 'running' && <span className="absolute -bottom-1 -right-1 h-4 w-4 animate-spin rounded-full border-2 border-[#6946ac] border-t-transparent bg-white ring-2 ring-white" />}</div>
-                        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Step {index + 1}</span><ChevronRight size={10} className="text-slate-300" /><span className="text-[10px] font-semibold text-[#8b1730]">{step.agent_name}</span></div><span className="text-[10px] font-semibold text-slate-500">{step.credits} credits</span></div><h3 className="mt-1 text-[13px] font-bold text-[#2d2528]">{step.title}</h3><p className="mt-1.5 text-[10.5px] leading-4 text-slate-500">{step.selection_reason}</p><div className="mt-2.5 flex items-center gap-2 text-[9.5px] text-slate-400"><span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-[#eee4e7]">{step.input_type}</span><ChevronRight size={10} /><span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-[#eee4e7]">{step.output_type}</span>{step.depends_on.length > 0 && <span className="ml-1 font-semibold text-[#7b5aa8]">uses previous output</span>}</div></div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              {run.status === 'awaiting_approval' && <div className="mt-5 flex flex-col gap-3 rounded-[16px] border border-[#eadde1] bg-[linear-gradient(100deg,#fffafa,#fff4f6)] p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[12px] font-bold text-[#34262b]">Ready for your approval</p><p className="mt-0.5 text-[10.5px] text-slate-500">No credits are used until you start the run.</p></div><button onClick={approve} disabled={approving} className="flex items-center justify-center gap-2 rounded-xl bg-[#8b1730] px-5 py-2.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#741326] disabled:opacity-50">{approving ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Approve & run · {run.credits.toFixed(1)}</button></div>}
-              {run.status === 'failed' && <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[11px] text-red-700">{run.error}</div>}
-            </section>
-          )}
-          {run?.status === 'completed' && <ResultPanel run={run} />}
-        </div>
+function AgentCard({agent,rank,children}:{agent:MarketplaceAgent;rank?:number;children?:ReactNode}){
+  return <article className="flex flex-col gap-4 rounded-[20px] border border-[#e8dce0] bg-white p-5">
+    <div className="flex items-start gap-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#f4e7eb] text-[#8b1730]"><Bot size={23}/></span><div className="min-w-0 flex-1">{rank===0&&<p className="mb-1 text-xs font-semibold text-[#8b1730]">Top match for your preferences</p>}<h3 className="text-lg font-semibold text-[#281d21]">{agent.name}</h3><p className="mt-1 text-xs leading-5 text-slate-500">{agent.description}</p></div><div className="text-right"><p className="text-xl font-bold text-[#8b1730]">{credits(agent.credit_cost)}</p><p className="text-xs text-slate-400">credits / run</p></div></div>
+    <div className="flex flex-wrap gap-2">{agent.capabilities.map(c=><span key={c} className="rounded-md bg-[#f7f0f2] px-2 py-1 text-xs font-semibold text-[#795466]">{human(c)}</span>)}{agent.accepts.map(c=><span key={c} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">{c.toUpperCase()} input</span>)}</div>
+    <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#fcfafb] p-3 text-sm"><div><p className="text-xs text-slate-500">Estimated quality</p><p className="font-semibold">{Math.round(agent.quality_estimate*100)} / 100</p></div><div><p className="text-xs text-slate-500">Estimated speed</p><p className="font-semibold">{agent.latency}</p></div></div>
+    {agent.match_score!==undefined&&<p className="text-xs text-slate-500">Preference score: <strong>{agent.match_score}/100</strong> · {agent.selection_reason}</p>}
+    <p className="text-xs font-semibold text-[#765464]">{agent.trial_available?'One free trial available':'Free trial already used'}</p>
+    {children}
+  </article>
+}
 
-        <aside className="space-y-4">
-          <section className="rounded-[22px] border border-[#e8dce0] bg-white p-4 shadow-[0_20px_55px_-42px_rgba(68,23,38,.62)]">
-            <div className="flex items-center justify-between px-1"><div><h2 className="text-[14px] font-bold text-[#271e22]">Agent registry</h2><p className="mt-0.5 text-[10px] text-slate-500">Shared, typed, and cost-aware</p></div><span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.08em] text-[#17724b]"><span className="h-1.5 w-1.5 rounded-full bg-[#27a66f]" /> Live</span></div>
-            <label className="mt-4 flex items-center gap-2 rounded-xl border border-[#e9e0e3] bg-[#fcfafb] px-3 py-2.5"><Search size={13} className="text-slate-400" /><input value={agentQuery} onChange={(event) => setAgentQuery(event.target.value)} placeholder="Find a capability..." className="min-w-0 flex-1 bg-transparent text-[11px] outline-none placeholder:text-slate-400" /></label>
-            <div className="mt-3 space-y-2.5">
-              {visibleAgents.map((agent) => (
-                <div key={agent.id} className="group rounded-[15px] border border-[#eee5e8] bg-[#fffefe] p-3 transition hover:-translate-y-0.5 hover:border-[#dcc5cb] hover:shadow-[0_12px_25px_-20px_rgba(75,24,41,.55)]">
-                  <div className="flex gap-3"><AgentGlyph agent={agent} size="sm" /><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="truncate text-[12px] font-bold text-[#2d2528]">{agent.name}</h3><span className="shrink-0 text-[9.5px] font-semibold text-[#8b1730]">{agent.credit_cost} cr</span></div><p className="mt-1 line-clamp-2 text-[9.5px] leading-4 text-slate-500">{agent.description}</p></div></div>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">{agent.capabilities.slice(0, 2).map((item) => <span key={item} className="rounded-md bg-[#f7f3f4] px-1.5 py-1 text-[8.5px] font-semibold text-[#79646b]">{item.replace(/_/g, ' ')}</span>)}<span className="ml-auto flex items-center gap-1 text-[8.5px] text-slate-400"><Clock3 size={9} /> {agent.latency}</span></div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="rounded-[18px] border border-dashed border-[#d9c5cb] bg-[#fff9fa] p-4"><div className="flex gap-3"><UploadCloud size={18} className="mt-0.5 shrink-0 text-[#9c4056]" /><div><p className="text-[11px] font-bold text-[#4a343b]">Real file handoffs</p><p className="mt-1 text-[9.5px] leading-4 text-slate-500">PDF text and CSV analysis are produced on the backend. Dependent agents receive the exact prior artifact.</p></div></div></section>
-        </aside>
-      </div>
-    </div>
-  )
+export function Recommendations(){
+  const {id}=useParams();const {data,error}=useDiscovery(id);const balance=useWallet()
+  return <Page step={2} title="Choose your agents" subtitle="Compare eligible agents by capability, estimated quality, cost and speed. You decide which agent to try or purchase; discovery never runs them.">
+    <Back to={'/marketplace/review/'+id}>Review interpretation</Back>
+    {error?<ErrorNote message={error}/>:!data?<Loading/>:!data.confirmed?<Link className={button} to={'/marketplace/review/'+id}>Confirm your request first</Link>:<>
+      <div className={panel+' flex flex-wrap items-center justify-between gap-3'}><div><h2 className="font-semibold">Your virtual wallet</h2><p className="text-xs text-slate-500">One free trial per agent. Paid runs deduct the listed price.</p></div><div className="flex items-center gap-2 text-xl font-bold text-[#8b1730]"><WalletCards size={21}/>{balance===null?'—':credits(balance)} credits</div></div>
+      {data.groups.map(group=><section key={group.task.id} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[#281d21]">{group.task.label}</h2><span className="text-xs text-slate-500">{group.agents.length} compatible agents</span></div>
+        {group.agents.length===0?<div className={panel}><p className="text-sm text-slate-600">No agents meet this task and price cap.</p><Link className="mt-2 inline-block text-sm font-semibold text-[#8b1730]" to={'/marketplace?edit='+data.id}>Adjust your preferences</Link></div>:<div className="grid gap-4 md:grid-cols-2">{group.agents.map((agent,i)=><AgentCard key={agent.id} agent={agent} rank={i}><div className="mt-auto flex flex-wrap gap-2">
+          {agent.trial_available?<Link className={secondary} to={'/marketplace/run/'+data.id+'/'+group.task.id+'/'+agent.id+'?mode=trial'}><FlaskConical size={15}/> Free trial</Link>:<button className={secondary} disabled>Trial used</button>}
+          <Link className={button} to={'/marketplace/run/'+data.id+'/'+group.task.id+'/'+agent.id+'?mode=paid'}>Purchase & run <ArrowRight size={15}/></Link>
+        </div></AgentCard>)}</div>}
+      </section>)}
+      <p className="text-xs text-slate-500">Quality and latency are illustrative registry estimates, not measured benchmarks. Preference scores compare compatible agents within each task.</p>
+      {data.runs.length>0&&<section className={panel+' space-y-3'}><h2 className="font-semibold">Completed runs for this request</h2>{data.runs.map(r=><Link key={r.id} to={'/marketplace/results/'+r.id} className="flex items-center justify-between rounded-xl border border-[#e8dce0] p-3 text-sm"><span>{human(r.agent_id.replace(/-/g,' '))} · {r.mode}</span><span className="text-[#8b1730]">{credits(r.charged_credits)} cr <ArrowRight className="inline" size={14}/></span></Link>)}</section>}
+    </>}
+  </Page>
+}
+
+export function ExecuteAgent(){
+  const {id,taskId,agentId}=useParams();const [params]=useSearchParams();const mode=params.get('mode')==='trial'?'trial':'paid'
+  const {data,error}=useDiscovery(id);const navigate=useNavigate();const balance=useWallet()
+  const group=data?.groups.find(g=>g.task.id===taskId);const agent=group?.agents.find(a=>a.id===agentId)
+  const [source,setSource]=useState('');const [text,setText]=useState('');const [file,setFile]=useState<File|null>(null);const [language,setLanguage]=useState('French');const [busy,setBusy]=useState(false);const [runError,setRunError]=useState('')
+  const requestKey=useRef(crypto.randomUUID())
+  useEffect(()=>{if(data?.interpretation.language)setLanguage(data.interpretation.language)},[data?.interpretation.language])
+  const prerequisite=data?.runs.filter(r=>r.task_id===group?.task.depends_on&&['document_text','summary','translated_text'].includes(r.result.type))||[]
+  async function execute(e:FormEvent){e.preventDefault();if(!data||!agent||!group||busy)return;setBusy(true);setRunError('');const form=new FormData();form.append('task_id',group.task.id);form.append('agent_id',agent.id);form.append('mode',mode);form.append('request_key',requestKey.current);form.append('text',text);form.append('language',language);if(source)form.append('source_run_id',source);if(file)form.append('file',file);try{const run=await marketplaceApi.execute(data.id,form);walletChanged();navigate('/marketplace/results/'+run.id)}catch(e){setRunError(authError(e,'Agent execution failed'))}finally{setBusy(false)}}
+  const blocked=mode==='trial'?!agent?.trial_available:balance!==null&&!!agent&&balance<agent.credit_cost
+  return <Page step={3} title={mode==='trial'?'Try an agent for free':'Purchase an agent run'} subtitle="Provide your input, then explicitly authorize this single agent. No other agent runs automatically.">
+    <Back to={'/marketplace/recommendations/'+id}>Back to recommendations</Back>
+    {error?<ErrorNote message={error}/>:!data?<Loading/>:!agent||!group?<ErrorNote message="This agent is not available for the confirmed task."/>:<form onSubmit={execute} className="grid gap-5 lg:grid-cols-[1.3fr_1fr]"><section className={panel+' space-y-4'}>
+      <h2 className="text-lg font-semibold">{group.task.label}</h2>
+      {group.task.input_type==='text'?<>
+        {prerequisite.length>0&&<><label className={label} htmlFor="previous">Use a previous result (optional)</label><select id="previous" className={input} value={source} onChange={e=>setSource(e.target.value)}><option value="">Enter text manually</option>{prerequisite.map(r=><option key={r.id} value={r.id}>{r.agent_id} · {r.mode} · {r.created_at.slice(0,16).replace('T',' ')}</option>)}</select></>}
+        {!source&&<><label className={label} htmlFor="source-text">Source text</label><textarea id="source-text" className={input+' min-h-[210px]'} value={text} onChange={e=>setText(e.target.value)} required maxLength={100000} placeholder="Paste the actual text the agent should process..."/></>}
+        {group.task.capability==='translate'&&<><label className={label} htmlFor="language">Target language</label><select id="language" className={input} value={language} onChange={e=>setLanguage(e.target.value)}>{['French','Spanish','Arabic'].map(l=><option key={l}>{l}</option>)}</select><p className="text-xs text-amber-700">This agent currently replaces known glossary terms; it is not full translation.</p></>}
+      </>:<><label className={label} htmlFor="file">Upload a {group.task.input_type.toUpperCase()} file</label><input id="file" type="file" required accept={'.'+group.task.input_type} className={input} onChange={e=>setFile(e.target.files?.[0]||null)}/><p className="text-xs text-slate-500">Maximum file size: 10 MB.</p></>}
+      <ErrorNote message={runError}/>
+    </section><section className={panel+' space-y-5'}><AgentCard agent={agent}/><div className="space-y-3 rounded-xl bg-[#fcf8f9] p-4 text-sm"><div className="flex justify-between"><span>Wallet balance</span><strong>{balance===null?'—':credits(balance)} cr</strong></div><div className="flex justify-between"><span>{mode==='trial'?'Free trial charge':'Run price'}</span><strong>{mode==='trial'?'0':credits(agent.credit_cost)} cr</strong></div><div className="flex justify-between border-t border-[#eadde1] pt-3"><span>Balance after successful run</span><strong>{balance===null?'—':credits(balance-(mode==='trial'?0:agent.credit_cost))} cr</strong></div></div>
+    {blocked&&<ErrorNote message={mode==='trial'?'This free trial has already been used.':'Insufficient virtual credits.'}/>}
+    <button className={button+' w-full'} disabled={busy||blocked} type="submit">{busy?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>} {busy?'Running agent…':mode==='trial'?'Run free trial':'Confirm purchase & run'}</button><p className="text-xs leading-5 text-slate-500">Virtual credits only. No real payment. Failed runs do not charge credits.</p></section></form>}
+  </Page>
+}
+
+export function ExecutionResult(){
+  const {runId}=useParams();const [run,setRun]=useState<AgentRun|null>(null);const [error,setError]=useState('')
+  useEffect(()=>{let active=true;if(runId)marketplaceApi.execution(runId).then(r=>{if(active)setRun(r)}).catch(e=>{if(active)setError(authError(e,'Could not load result'))});return()=>{active=false}},[runId])
+  function download(){if(!run)return;const url=URL.createObjectURL(new Blob([JSON.stringify(run.result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=run.agent_id+'-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  const output=run?.result
+  const mainText=output?.translation||output?.summary||output?.abstract||output?.text
+  return <Page step={3} title="Your agent result" subtitle="This is the result produced by your chosen agent. You can download it or return to the other recommended agents.">
+    {error?<ErrorNote message={error}/>:!run||!output?<Loading/>:<>
+      <Back to={'/marketplace/recommendations/'+run.discovery_id}>Back to recommendations</Back>
+      <section className={panel+' space-y-5'}><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={18}/> Completed · {run.mode==='trial'?'Free trial':'Paid run'}</p><h2 className="mt-2 text-xl font-semibold">{human(run.agent_id.replace(/-/g,' '))}</h2></div><div className="rounded-xl bg-[#fcf8f9] p-3 text-sm">Charged: <strong>{credits(run.charged_credits)} credits</strong></div></div>
+      {mainText&&<div className="whitespace-pre-wrap break-words rounded-xl border border-[#e8dce0] p-4 text-sm leading-7 text-slate-700">{String(mainText)}</div>}
+      {Array.isArray(output.key_findings)&&<div><h3 className="font-semibold">Key findings</h3><ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-slate-600">{output.key_findings.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul></div>}
+      <details open={!mainText}><summary className="cursor-pointer text-sm font-semibold text-[#8b1730]">Structured output</summary><pre className="mt-3 max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-4 text-xs">{JSON.stringify(output,null,2)}</pre></details>
+      <div className="flex flex-wrap gap-3"><button className={secondary} onClick={download}><FileText size={16}/> Download JSON</button><Link className={button} to={'/marketplace/recommendations/'+run.discovery_id}>Choose another agent <ArrowRight size={16}/></Link></div></section>
+    </>}
+  </Page>
+}
+
+export function AgentRegistry(){
+  const [agents,setAgents]=useState<MarketplaceAgent[]>([]);const [error,setError]=useState('');const [query,setQuery]=useState('');const [loading,setLoading]=useState(true)
+  useEffect(()=>{marketplaceApi.agents().then(setAgents).catch(e=>setError(authError(e,'Could not load agents'))).finally(()=>setLoading(false))},[])
+  const visible=agents.filter(a=>(a.name+' '+a.description+' '+a.capabilities.join(' ')).toLowerCase().includes(query.toLowerCase()))
+  return <Page title="Agent registry" subtitle="Explore available agents and their capabilities. To try or purchase an agent, first describe a request so we can match your requirements."><div className={panel}><label className={label} htmlFor="search">Search agents</label><input id="search" className={input+' mt-2'} placeholder="Name, capability, or task" value={query} onChange={e=>setQuery(e.target.value)}/></div>{loading?<Loading/>:<><ErrorNote message={error}/><div className="grid gap-4 md:grid-cols-2">{visible.map(a=><AgentCard key={a.id} agent={a}/>)}</div>{!visible.length&&!error&&<p className="text-sm text-slate-500">No matching agents.</p>}</>}<Link className={button} to="/marketplace">Start a request <ArrowRight size={16}/></Link></Page>
 }

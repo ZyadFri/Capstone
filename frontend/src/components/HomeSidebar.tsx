@@ -3,8 +3,8 @@ import { Bot, Boxes, CircleHelp, Sparkles, UserRound } from 'lucide-react'
 import clsx from 'clsx'
 
 const links = [
-  { to: '/marketplace', label: 'Orchestrator', Icon: Sparkles, end: true },
-  { to: '/marketplace#agents', label: 'Agent registry', Icon: Boxes, end: false },
+  { to: '/marketplace', label: 'Orchestrator', Icon: Sparkles, end: false },
+  { to: '/agents', label: 'Agent registry', Icon: Boxes, end: false },
   { to: '/profile', label: 'Profile', Icon: UserRound, end: true },
 ]
 
@@ -27,7 +27,7 @@ export default function HomeSidebar() {
           ))}
         </div>
       </nav>
-      <div className="p-3"><div className="rounded-[15px] border border-[#efe3e6] bg-[#fff7f9] p-4"><CircleHelp size={16} className="text-[#8B1730]" /><p className="mt-2 text-[12px] font-semibold text-[#3e3035]">Describe the outcome</p><p className="mt-1 text-[10px] leading-4 text-slate-500">PROMPTLY plans, prices, and coordinates the right agents for you.</p></div></div>
+      <div className="p-3"><div className="rounded-[15px] border border-[#efe3e6] bg-[#fff7f9] p-4"><CircleHelp size={16} className="text-[#8B1730]" /><p className="mt-2 text-[12px] font-semibold text-[#3e3035]">Describe the outcome</p><p className="mt-1 text-[10px] leading-4 text-slate-500">Describe your goal, review the interpretation, and choose the agents you want to run.</p></div></div>
     </aside>
   )
 }

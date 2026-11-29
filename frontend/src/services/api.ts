@@ -30,25 +30,36 @@ export const authApi = {
   avatarUrl: (userId: number) => `${api.defaults.baseURL}/auth/users/${userId}/avatar`,
 }
 
+export interface Preferences {
+  input_type: 'auto' | 'text' | 'pdf' | 'csv'
+  max_credits: number
+  quality_weight: number
+  speed_weight: number
+}
 export interface MarketplaceAgent {
   id: string; name: string; description: string; capabilities: string[]; accepts: string[]
-  produces: string; credit_cost: number; latency: string; accent: string
+  produces: string; credit_cost: number; quality_estimate: number; latency: string; accent: string
+  trial_available: boolean; match_score?: number; selection_reason?: string
 }
-export interface AgentStep {
-  id: string; title: string; capability: string; agent_id: string; agent_name: string
-  input_type: string; output_type: string; credits: number; selection_reason: string
-  depends_on: string[]; status: 'waiting' | 'running' | 'completed' | 'failed'
-  output: Record<string, any> | null; started_at: string | null; completed_at: string | null
+export interface DiscoveryTask {
+  id: string; capability: string; label: string; input_type: 'text' | 'pdf' | 'csv'; depends_on: string | null
 }
-export interface MarketplaceRun {
-  id: string; request: string; status: 'awaiting_approval' | 'queued' | 'running' | 'completed' | 'failed'
-  created_at: string; approved_at: string | null; completed_at: string | null; credits: number
-  steps: AgentStep[]; events: Array<{ at: string; type: string; message: string; step_id?: string }>
-  result: { final_artifact: Record<string, any>; artifacts: Array<Record<string, any>> } | null; error: string | null
+export interface AgentRun {
+  id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
+  charged_credits: number; result: Record<string, any>; created_at: string
+}
+export interface Discovery {
+  id: string; request: string; preferences: Preferences; confirmed: boolean
+  interpretation: { tasks: DiscoveryTask[]; language: string | null; assumptions: string[]; method: string }
+  groups: Array<{ task: DiscoveryTask; agents: MarketplaceAgent[] }>
+  runs: AgentRun[]
 }
 export const marketplaceApi = {
-  agents: (): Promise<MarketplaceAgent[]> => api.get('/marketplace/agents').then((response) => response.data),
-  plan: (request: string, files: File[]): Promise<MarketplaceRun> => { const form = new FormData(); form.append('request', request); files.forEach((file) => form.append('files', file)); return api.post('/marketplace/plans', form).then((response) => response.data) },
-  approve: (runId: string): Promise<MarketplaceRun> => api.post(`/marketplace/runs/${runId}/approve`).then((response) => response.data),
-  run: (runId: string): Promise<MarketplaceRun> => api.get(`/marketplace/runs/${runId}`).then((response) => response.data),
+  agents: (): Promise<MarketplaceAgent[]> => api.get('/marketplace/agents').then(r => r.data),
+  wallet: (): Promise<{balance: number; initial_balance: number}> => api.get('/marketplace/wallet').then(r => r.data),
+  discover: (request: string, preferences: Preferences): Promise<Discovery> => api.post('/marketplace/discoveries', {request, preferences}).then(r => r.data),
+  discovery: (id: string): Promise<Discovery> => api.get('/marketplace/discoveries/' + id).then(r => r.data),
+  confirm: (id: string): Promise<Discovery> => api.post('/marketplace/discoveries/' + id + '/confirm').then(r => r.data),
+  execute: (id: string, input: FormData): Promise<AgentRun> => api.post('/marketplace/discoveries/' + id + '/execute', input).then(r => r.data),
+  execution: (id: string): Promise<AgentRun> => api.get('/marketplace/executions/' + id).then(r => r.data),
 }
