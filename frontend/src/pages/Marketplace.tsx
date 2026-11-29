@@ -47,7 +47,8 @@ export default function Marketplace() {
   const navigate=useNavigate()
   const [params]=useSearchParams()
   const editId=params.get('edit')
-  const [request,setRequest]=useState('')
+  const requestedAgent=params.get('agent')
+  const [request,setRequest]=useState(params.get('request')||'')
   const [preferences,setPreferences]=useState<Preferences>(defaults)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -58,6 +59,7 @@ export default function Marketplace() {
     <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
       <section className={panel+' space-y-4'}>
         <h2 className="text-lg font-semibold text-[#281d21]">What do you want to achieve?</h2>
+        {requestedAgent&&<p className="text-xs text-[#8b1730]">Request started from {requestedAgent.replace(/-/g,' ')}. Confirm your goal to compare compatible agents before running anything.</p>}
         <label className={label} htmlFor="request">Your request</label>
         <textarea id="request" className={input+' min-h-[210px] resize-y leading-6'} value={request} onChange={e=>setRequest(e.target.value)} placeholder="Describe your task in natural language..." required minLength={3} maxLength={10000}/>
         <div className="flex flex-wrap gap-2">{examples.map(example=><button type="button" key={example} onClick={()=>setRequest(example)} className="rounded-full border border-[#e8dce0] bg-[#fcfafb] px-3 py-2 text-xs text-slate-600 hover:border-[#a85970]">{example}</button>)}</div>
@@ -173,9 +175,4 @@ export function ExecutionResult(){
   </Page>
 }
 
-export function AgentRegistry(){
-  const [category,setCategory]=useState('all');const [agents,setAgents]=useState<MarketplaceAgent[]>([]);const [error,setError]=useState('');const [query,setQuery]=useState('');const [loading,setLoading]=useState(true)
-  useEffect(()=>{marketplaceApi.agents().then(setAgents).catch(e=>setError(authError(e,'Could not load agents'))).finally(()=>setLoading(false))},[])
-  const visible=agents.filter(a=>(category==='all'||a.category===category)&&(a.name+' '+a.description+' '+a.capabilities.join(' ')).toLowerCase().includes(query.toLowerCase()))
-  return <Page title="Agent registry" subtitle="Explore available agents and their capabilities. To try or purchase an agent, first describe a request so we can match your requirements."><div className={panel}><label className={label} htmlFor="search">Search agents</label><input id="search" className={input+' mt-2'} placeholder="Name, capability, or task" value={query} onChange={e=>setQuery(e.target.value)}/><div className="mt-4 flex flex-wrap gap-2">{["all","documents","data","vision","audio","code","math"].map(c=><button key={c} onClick={()=>setCategory(c)} className={"rounded-full border px-3 py-1.5 text-xs font-semibold capitalize "+(c===category?"bg-[#8b1730] text-white":"bg-white text-slate-600")}>{c}</button>)}</div><p className="mt-3 text-xs text-slate-500">{visible.length} agents shown · {agents.filter(a=>a.available!==false).length} available</p></div>{loading?<Loading/>:<><ErrorNote message={error}/><div className="grid gap-4 md:grid-cols-2">{visible.map(a=><AgentCard key={a.id} agent={a}/>)}</div>{!visible.length&&!error&&<p className="text-sm text-slate-500">No matching agents.</p>}</>}<Link className={button} to="/marketplace">Start a request <ArrowRight size={16}/></Link></Page>
-}
+export { default as AgentRegistry } from "./AgentRegistry"
