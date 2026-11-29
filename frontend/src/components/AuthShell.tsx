@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import { Sparkles } from 'lucide-react'
 
 // Shared frame for /login and /register — a single centered card over a soft,
 // slowly-drifting burgundy ambient wash, rather than the old split-screen
-// hero-panel layout. Mirrors the shape of the sibling shelf-life-modeling
-// project's own AuthShell/LoginForm split: one shell, swappable content.
+// hero-panel layout. One shell supports both account flows.
 export default function AuthShell({
   title,
   description,
@@ -36,8 +36,8 @@ export default function AuthShell({
 
       <div className="relative w-full max-w-[400px]">
         <Link to="/" className="mb-8 flex items-center justify-center gap-2.5">
-          <img src="/mcgill.png" alt="McGill" className="h-14 w-auto" />
-          <span className="font-display text-[19px] font-bold tracking-[-0.01em]" style={{ color: 'var(--primary)' }}>McGill</span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-[15px] bg-[#8B1730] text-white shadow-[0_14px_28px_-16px_rgba(122,27,46,.8)]"><Sparkles size={20} /></span>
+          <span className="font-display text-[15px] font-semibold tracking-[0.08em]" style={{ color: 'var(--primary)' }}>Promptly</span>
         </Link>
 
         {/* Soft halo behind the card so it doesn't read as a flat rectangle

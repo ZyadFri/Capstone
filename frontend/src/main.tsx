@@ -4,8 +4,6 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import App from './App'
 import './index.css'
-import './landing-research.css'
-import './landing-capabilities.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -2,7 +2,7 @@
 set -e
 
 echo "============================================"
-echo " Food Research Platform - Local Setup"
+echo " PROMPTLY - Local Setup"
 echo "============================================"
 
 # --- Backend ---

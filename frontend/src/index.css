@@ -3,12 +3,11 @@
 @tailwind utilities;
 
 /* ============================================================================
-   Food Research Platform — design system
+   PROMPTLY — agent marketplace design system
 
-   Ported from the sibling Shelf-Life Studio app's design language: a dense,
-   neutral product-software system (near-neutral cool greys, hairline
+   A dense, neutral product-software system (near-neutral cool greys, hairline
    separation, shadows reserved for things that actually float) with one
-   chromatic accent — McGill burgundy — and a display serif reserved for
+   chromatic accent — PROMPTLY burgundy — and a display serif reserved for
    page-level headings so the product has a distinct editorial identity
    instead of reading as "the UI font, but bigger."
 

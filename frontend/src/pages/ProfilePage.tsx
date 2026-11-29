@@ -5,7 +5,6 @@ import { ArrowLeft, Camera, Loader2, Save, Trash2 } from 'lucide-react'
 import { authApi } from '../services/api'
 import { useAuthStore } from '../store/auth'
 import Avatar from '../components/Avatar'
-import LlmUsagePanel from '../components/LlmUsagePanel'
 
 const MAX_AVATAR_MB = 5
 
@@ -102,7 +101,7 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex items-center gap-3">
-        <Link to="/" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-700">
+        <Link to="/marketplace" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-700">
           <ArrowLeft size={16} />
         </Link>
         <div>
@@ -182,7 +181,7 @@ export default function ProfilePage() {
                 <input
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g. PhD Candidate"
+                  placeholder="e.g. Product Designer"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-[#8B1730]/40 focus:ring-2 focus:ring-[#8B1730]/10"
                 />
               </div>
@@ -191,7 +190,7 @@ export default function ProfilePage() {
                 <input
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
-                  placeholder="e.g. McGill University"
+                  placeholder="e.g. Acme Studio"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-[#8B1730]/40 focus:ring-2 focus:ring-[#8B1730]/10"
                 />
               </div>
@@ -203,7 +202,7 @@ export default function ProfilePage() {
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 rows={4}
-                placeholder="A short bio about your research interests…"
+                placeholder="A short bio about the work you do…"
                 className="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-[#8B1730]/40 focus:ring-2 focus:ring-[#8B1730]/10"
               />
             </div>
@@ -222,9 +221,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <div className="mt-5">
-        <LlmUsagePanel />
-      </div>
     </div>
   )
 }

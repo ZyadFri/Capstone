@@ -61,7 +61,7 @@ export default function Register() {
   return (
     <AuthShell
       title="Create account"
-      description="Join the research platform."
+      description="Create your PROMPTLY workspace."
       footer={
         <>
           Already have an account?{' '}

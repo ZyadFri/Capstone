@@ -35,7 +35,7 @@ export default function Login() {
   return (
     <AuthShell
       title="Log in"
-      description="Sign in to your research account to continue."
+      description="Sign in to orchestrate your next agent team."
       footer={
         <>
           No account?{' '}

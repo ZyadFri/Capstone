@@ -28,6 +28,6 @@ export const useAuthStore = create<AuthState>()(
       updateUser: (patch) => set((s) => ({ user: s.user ? { ...s.user, ...patch } : s.user })),
       logout: () => set({ token: null, user: null }),
     }),
-    { name: 'food-research-auth' }
+    { name: 'promptly-auth' }
   )
 )

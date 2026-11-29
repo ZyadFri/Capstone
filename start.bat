@@ -1,6 +1,6 @@
 @echo off
 echo ============================================
-echo  Food Research Platform - Local Setup
+echo  PROMPTLY - Local Setup
 echo ============================================
 
 REM --- Check Node.js ---
@@ -39,7 +39,7 @@ pip install -r requirements.txt --quiet
 echo Backend ready.
 
 REM Start backend in new window
-start "FRP Backend :8000" cmd /k "cd /d %~dp0backend && call venv\Scripts\activate.bat && uvicorn app.main:app --reload --port 8000"
+start "PROMPTLY Backend :8000" cmd /k "cd /d %~dp0backend && call venv\Scripts\activate.bat && uvicorn app.main:app --reload --port 8000"
 echo Backend starting at http://localhost:8000
 
 cd ..
@@ -55,7 +55,7 @@ if not exist node_modules (
 )
 
 REM Start frontend in new window
-start "FRP Frontend :5173" cmd /k "cd /d %~dp0frontend && npm run dev"
+start "PROMPTLY Frontend :5173" cmd /k "cd /d %~dp0frontend && npm run dev"
 echo Frontend starting at http://localhost:5173
 
 cd ..
