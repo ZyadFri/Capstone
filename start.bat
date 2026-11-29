@@ -50,8 +50,8 @@ echo [2/4] Setting up frontend...
 cd frontend
 
 if not exist node_modules (
-    echo Installing frontend packages (this takes ~1 min first time)...
-    npm install
+    echo Installing frontend packages...
+    call npm install
 )
 
 REM Start frontend in new window
