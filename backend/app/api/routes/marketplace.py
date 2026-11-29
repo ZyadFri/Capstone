@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
 import math
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -14,6 +15,7 @@ from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User
 from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank_agents
 from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, AgentProviderError, execute_agent
+from app.services.utility_agents import UtilityError
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
 MAX_FILE = 10 * 1024 * 1024
@@ -21,7 +23,7 @@ MAX_TEXT = 100000
 
 
 class Preferences(BaseModel):
-    input_type: Literal["auto", "text", "pdf", "csv"] = "auto"
+    input_type: Literal["auto", "text", "pdf", "csv", "table", "image", "audio", "zip", "file"] = "auto"
     max_credits: float = Field(default=10, ge=0.1, le=200, allow_inf_nan=False)
     quality_weight: int = Field(default=50, ge=0, le=100)
     speed_weight: int = Field(default=30, ge=0, le=100)
@@ -137,7 +139,7 @@ def run_agent(
     discovery_id: str, task_id: str = Form(...), agent_id: str = Form(...),
     mode: Literal["trial", "paid"] = Form(...), request_key: UUID = Form(...),
     text: str = Form(default=""), language: Literal["French", "Spanish", "Arabic"] | None = Form(default=None),
-    source_run_id: str = Form(default=""), file: UploadFile | None = File(default=None),
+    source_run_id: str = Form(default=""), options: str = Form(default="{}"), file: UploadFile | None = File(default=None),
     user: User = Depends(get_current_user), db: Session = Depends(get_db),
 ):
     row = owned_discovery(db, user.id, discovery_id)
@@ -160,10 +162,18 @@ def run_agent(
     if wallet(db, user.id).balance_units < charge:
         raise HTTPException(402, "Not enough virtual credits")
 
+    try:
+        parsed_options = json.loads(options)
+        if len(options) > 4000 or not isinstance(parsed_options, dict):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Invalid execution options") from None
     asset = None
-    if task["input_type"] in ("pdf", "csv"):
-        if not file or not file.filename or not file.filename.lower().endswith("." + task["input_type"]):
-            raise HTTPException(422, f"Upload a {task['input_type'].upper()} file")
+    file_types = {"pdf": (".pdf",), "csv": (".csv",), "table": (".csv",".json",".xlsx"), "image": (".png",".jpg",".jpeg",".webp"), "audio": (".wav",".mp3",".m4a",".flac",".ogg"), "zip": (".zip",), "file": ()}
+    if task["input_type"] in file_types:
+        extensions = file_types[task["input_type"]]
+        if not file or not file.filename or (extensions and not file.filename.lower().endswith(extensions)):
+            raise HTTPException(422, "Upload a compatible file: " + (", ".join(extensions) or "any file"))
         content = file.file.read(MAX_FILE + 1)
         if not content or len(content) > MAX_FILE:
             raise HTTPException(413, "File must be nonempty and at most 10 MB")
@@ -181,7 +191,9 @@ def run_agent(
     language = language or row.interpretation.get("language") or "French"
     # The selector is not involved in execution. Only this explicitly requested agent runs.
     try:
-        result = safe_json(execute_agent(agent_id, text, asset, language))
+        result = safe_json(execute_agent(agent_id, text, asset, language, task["capability"], parsed_options))
+    except UtilityError as exc:
+        raise HTTPException(422, f"{exc} No credits were charged.") from None
     except AgentProviderError as exc:
         raise HTTPException(503, f"{exc} No credits were charged.") from None
     except Exception:

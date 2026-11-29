@@ -1,0 +1,4 @@
+# Optional local ML engines; models may download on first execution.
+rembg[cpu]>=2.0.65
+faster-whisper>=1.1
+ultralytics>=8.3
