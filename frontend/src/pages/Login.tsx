@@ -1,8 +1,8 @@
 import { useState, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Mail, Lock, ArrowRight } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
 import { authApi } from '../services/api'
+import { authError } from '../services/authErrors'
 import { useAuthStore } from '../store/auth'
 import AuthShell from '../components/AuthShell'
 
@@ -10,23 +10,22 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (loading) return
+    setError('')
     setLoading(true)
     try {
-      const data = await authApi.login(email, password)
+      const data = await authApi.login(email.trim(), password)
       setAuth(data.access_token, { id: data.user_id, email: data.email, full_name: data.full_name })
-      navigate('/')
+      navigate('/marketplace', { replace: true })
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
-      toast.error(
-        Array.isArray(detail)
-          ? detail.map((d) => (typeof d === 'string' ? d : d?.msg)).filter(Boolean).join('; ') || 'Login failed'
-          : (typeof detail === 'string' ? detail : 'Login failed')
-      )
+      setError(authError(err, 'Login failed'))
     } finally {
       setLoading(false)
     }
@@ -46,11 +45,15 @@ export default function Login() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <div>
-          <label className="label">Email address</label>
+          <label htmlFor="login-email" className="label">Email address</label>
           <div className="relative">
             <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
+              id="login-email"
+              name="email"
+              autoComplete="email"
               type="email"
               className="input pl-10"
               placeholder="you@university.edu"
@@ -63,17 +66,21 @@ export default function Login() {
         </div>
 
         <div>
-          <label className="label">Password</label>
+          <label htmlFor="login-password" className="label">Password</label>
           <div className="relative">
             <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
-              type="password"
-              className="input pl-10"
+              id="login-password"
+              name="password"
+              autoComplete="current-password"
+              type={showPassword ? "text" : "password"}
+              className="input pl-10 pr-10"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </div>
         </div>
 
