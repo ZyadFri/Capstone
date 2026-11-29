@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { authApi } from './services/api'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
 import Layout from './components/Layout'
@@ -13,6 +15,38 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const token = useAuthStore((state) => state.token)
+  const [verified, setVerified] = useState<string | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    if (!token) { setVerified(null); setFailed(null); return }
+    let cancelled = false
+    setFailed(null)
+    authApi.me().then((user) => {
+      if (!cancelled && useAuthStore.getState().token === token) {
+        useAuthStore.getState().setAuth(token, user)
+        setVerified(token)
+      }
+    }).catch(() => {
+      if (!cancelled && useAuthStore.getState().token === token) setFailed(token)
+    })
+    return () => { cancelled = true }
+  }, [token, retry])
+
+  if (token && verified !== token) {
+    return <main className="flex min-h-screen items-center justify-center px-5">
+      <div className="surface max-w-sm space-y-4 p-7 text-center">
+        <h1 className="type-h3">{failed === token ? 'Could not verify your session' : 'Restoring your session…'}</h1>
+        {failed === token && <>
+          <p className="text-sm text-slate-500">Check that the backend is running, then try again.</p>
+          <button className="btn-primary w-full justify-center" onClick={() => { setFailed(null); setRetry((value) => value + 1) }}>Try again</button>
+          <button className="text-sm text-slate-500" onClick={() => useAuthStore.getState().logout()}>Sign out</button>
+        </>}
+      </div>
+    </main>
+  }
+
   return (
     <Routes>
       <Route path="/" element={token ? <Navigate to="/marketplace" replace /> : <Landing />} />

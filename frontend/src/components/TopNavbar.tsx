@@ -1,15 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, LogOut, Menu, Sparkles, User as UserIcon, WalletCards } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { authApi } from '../services/api'
 import { useAuthStore } from '../store/auth'
 import Avatar from './Avatar'
 
 export default function TopNavbar() {
-  const { user, updateUser, logout } = useAuthStore()
+  const { user, logout } = useAuthStore()
   const [menuOpen, setMenuOpen] = useState(false)
   const navigate = useNavigate()
-  useEffect(() => { authApi.me().then(updateUser).catch(() => null) }, [updateUser])
   const shortName = useMemo(() => (user?.full_name || user?.email || 'Creator').split(/\s+/)[0], [user])
   return (
     <header className="relative z-50 h-[78px] shrink-0 bg-[#fff8f9] px-2 pt-2 lg:px-3">

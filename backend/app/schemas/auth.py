@@ -1,18 +1,35 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    full_name: str
-    password: str
+    full_name: str = Field(max_length=120)
+    password: str = Field(min_length=8, max_length=72, repr=False)
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Full name cannot be empty")
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        if not value.strip():
+            raise ValueError("Password cannot contain only whitespace")
+        return value
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=1024, repr=False)
 
 
 class TokenResponse(BaseModel):
@@ -40,7 +57,7 @@ class UserOut(BaseModel):
 
 
 class ProfileUpdateRequest(BaseModel):
-    full_name: Optional[str] = None
-    bio: Optional[str] = None
-    job_title: Optional[str] = None
-    organization: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, max_length=120)
+    bio: Optional[str] = Field(default=None, max_length=2000)
+    job_title: Optional[str] = Field(default=None, max_length=120)
+    organization: Optional[str] = Field(default=None, max_length=120)

@@ -1,5 +1,7 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import auth, marketplace
 from app.db.database import Base, apply_column_migrations, engine
@@ -16,6 +18,13 @@ app = FastAPI(
 origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 wildcard = "*" in origins
 app.add_middleware(CORSMiddleware, allow_origins=["*"] if wildcard else origins, allow_credentials=not wildcard, allow_methods=["*"], allow_headers=["*"])
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, exc: RequestValidationError):
+    # Never echo submitted passwords or other raw inputs in validation errors.
+    detail = [{"loc": error["loc"], "msg": error["msg"], "type": error["type"]} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(marketplace.router, prefix="/api")

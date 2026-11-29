@@ -8,7 +8,13 @@ api.interceptors.request.use((config) => {
   return config
 })
 api.interceptors.response.use((response) => response, (error) => {
-  if (error.response?.status === 401) { useAuthStore.getState().logout(); window.location.href = '/login' }
+  const path = error.config?.url
+  const publicAuth = path === '/auth/login' || path === '/auth/register'
+  const token = useAuthStore.getState().token
+  if (error.response?.status === 401 && !publicAuth && token &&
+      error.config?.headers?.Authorization === `Bearer ${token}`) {
+    useAuthStore.getState().logout()
+  }
   return Promise.reject(error)
 })
 

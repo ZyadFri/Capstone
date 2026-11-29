@@ -49,3 +49,7 @@ Copy `backend/.env.example` to `backend/.env` if it does not exist, then run `do
 Run `start.bat --sync` to start the app and an additional GitHub sync window. If both servers are already running, run `sync.bat` separately. The watcher checks the `capstone` remote's `main` branch every 10 seconds and fast-forwards a clean local `main` checkout only. It never resets, stashes or pushes local changes. Keep the sync window open, and close it to stop syncing. Only enable this for a repository whose contributors you trust: incoming code is run by the local development servers.
 
 Vite hot reload and Uvicorn reload pick up most source changes automatically. Refresh the browser if necessary. Dependency, environment or startup changes may require stopping the servers and watcher and rerunning `start.bat --sync`.
+
+## Authentication
+
+Registration requires a valid email, a nonblank full name and a password of at least eight characters (maximum 72 UTF-8 bytes). Email lookup is case-insensitive. JWT sessions expire after eight hours by default; protected endpoints require a valid session. Development automatically generates a persistent signing key in the ignored uploads directory if no strong key is configured. Existing sessions using a placeholder key will need to log in again. For public deployment set APP_ENV=production and a strong, unique SECRET_KEY; use HTTPS and add deployment-level rate limiting. The current browser session uses a persisted bearer token, not server-side refresh or revocation.
