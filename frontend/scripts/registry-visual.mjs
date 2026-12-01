@@ -15,7 +15,7 @@ for c in registry.elts:
     agents.append(dict(id=i,name=name,description=desc,capabilities=caps,accepts=accepts,produces=produces,credit_cost=price/10,quality_estimate=quality,latency=f'~{latency} sec',accent=accent,category=category[0] if category else 'documents',available=available,setup=None if available else 'Install the optional local engine.',trial_available=True))
 print(json.dumps(agents))
 `],{encoding:'utf8'}))
-const server=spawn('npm',['run','dev','--','--host','127.0.0.1','--port','5173','--strictPort'],{stdio:'inherit'})
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5173','--strictPort'],{stdio:'inherit'})
 let browser
 try {
   for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:5173')).ok)break}catch{};await new Promise(r=>setTimeout(r,500))}

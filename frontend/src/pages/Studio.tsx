@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,type ReactNode} from 'react'
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowRight,CheckCircle2,Clock,Coins,GitBranch,Layers,Play,Plus,RefreshCw,SlidersHorizontal,Sparkles,Star,Swords,Trash2,Workflow} from 'lucide-react'
 import {learningApi,marketplaceApi,type MarketplaceAgent} from '../services/api'
@@ -33,27 +33,29 @@ function ErrorMsg({value}:{value:string}){return value?<p role="alert" className
 function usePlans(kind:Kind){
   const [params,setParams]=useSearchParams();const id=params.get('plan')
   const [plan,setPlan]=useState<Plan|null>(null),[saved,setSaved]=useState<PlanSummary[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[running,setRunning]=useState('')
+  const planRef=useRef<Plan|null>(null)
+  function acceptPlan(p:Plan|null){planRef.current=p;setPlan(p)}
   const refresh=()=>studioApi.list().then(rows=>setSaved(rows.filter(p=>p.kind===kind))).catch(()=>{})
   useEffect(()=>{void refresh()},[kind])
-  useEffect(()=>{let active=true;if(id)studioApi.get(id).then(p=>{if(active){if(p.kind===kind)setPlan(p);else setError('This plan belongs to a different studio.')}}).catch(e=>{if(active)setError(authError(e,'Could not load saved plan'))});else setPlan(null);return()=>{active=false}},[id,kind])
+  useEffect(()=>{let active=true;if(id&&planRef.current?.id!==id){acceptPlan(null);studioApi.get(id).then(p=>{if(active){if(p.kind===kind)acceptPlan(p);else setError('This plan belongs to a different studio.')}}).catch(e=>{if(active)setError(authError(e,'Could not load saved plan'))})}else if(!id)acceptPlan(null);return()=>{active=false}},[id,kind])
   async function create(body:Parameters<typeof studioApi.create>[1]){
-    if(busy)return;setBusy(true);setError('');try{const p=await studioApi.create(kind,body);setPlan(p);setParams({plan:p.id});void refresh()}catch(e){setError(authError(e,'Plan validation failed'))}finally{setBusy(false)}
+    if(busy)return;setBusy(true);setError('');try{const p=await studioApi.create(kind,body);acceptPlan(p);setParams({plan:p.id});void refresh()}catch(e){setError(authError(e,'Plan validation failed'))}finally{setBusy(false)}
   }
   async function approve(){
-    if(!plan||busy)return;setBusy(true);setError('');try{setPlan(await studioApi.approve(plan.id,plan.total_credits));void refresh()}catch(e){setError(authError(e,'Approval failed'))}finally{setBusy(false)}
+    if(!plan||busy)return;setBusy(true);setError('');try{acceptPlan(await studioApi.approve(plan.id,plan.total_credits));void refresh()}catch(e){setError(authError(e,'Approval failed'))}finally{setBusy(false)}
   }
   async function runAll(single?:string){
     if(!plan?.approved||busy)return;setBusy(true);setError('')
     try{let p=await studioApi.get(plan.id);setPlan(p)
       const pending=p.nodes.filter(n=>n.status!=='completed'&&(!single||n.id===single))
-      for(const node of pending){const current=p.nodes.find(n=>n.id===node.id);if(current?.status!=='ready')continue;setRunning(node.id);p=await studioApi.run(p.id,node.id);setPlan(p);walletChanged()}
+      for(const node of pending){const current=p.nodes.find(n=>n.id===node.id);if(current?.status!=='ready')continue;setRunning(node.id);p=await studioApi.run(p.id,node.id);acceptPlan(p);walletChanged()}
     }catch(e){setError(authError(e,'Execution stopped. Completed nodes remain saved; retry the remaining nodes.'))}
     finally{setRunning('');setBusy(false);void refresh()}
   }
   async function rate(runId:string,rating:number){
-    if(!plan||busy)return;setBusy(true);setError('');try{await learningApi.feedback(runId,rating);setPlan(await studioApi.get(plan.id))}catch(e){setError(authError(e,'Could not save feedback'))}finally{setBusy(false)}
+    if(!plan||busy)return;setBusy(true);setError('');try{await learningApi.feedback(runId,rating);acceptPlan(await studioApi.get(plan.id))}catch(e){setError(authError(e,'Could not save feedback'))}finally{setBusy(false)}
   }
-  return {plan,saved,error,busy,running,create,approve,runAll,rate,open:(id:string)=>{setError('');setParams({plan:id})},reset:()=>{setError('');setPlan(null);setParams({})}}
+  return {plan,saved,error,busy,running,create,approve,runAll,rate,open:(id:string)=>{setError('');setParams({plan:id})},reset:()=>{setError('');acceptPlan(null);setParams({})}}
 }
 function SavedPlans({saved,busy,open}:{saved:PlanSummary[];busy:boolean;open:(id:string)=>void}){
   return saved.length?<div className="studio-saved"><span><Layers size={15}/> Saved plans</span><select aria-label="Open saved plan" disabled={busy} value="" onChange={e=>{if(e.target.value)open(e.target.value)}}><option value="">Choose a saved plan…</option>{saved.map(p=><option key={p.id} value={p.id}>{p.title} · {p.approved?'approved':'draft'}</option>)}</select></div>:null

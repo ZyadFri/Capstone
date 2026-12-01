@@ -6,12 +6,12 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 const dir=mkdtempSync(join(tmpdir(),'promptly-studio-'))
-const backend=spawn('python',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8000'],{
+const backend=spawn('python',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8001'],{
   cwd:'../backend',stdio:'inherit',env:{...process.env,DATABASE_URL:'sqlite:///'+join(dir,'test.db'),
   SECRET_KEY:'ci-studio-only-signing-key-not-for-production',OPENAI_API_KEY:'',APP_ENV:'development'}
 })
-const frontend=spawn('npm',['run','dev','--','--host','127.0.0.1','--port','5173','--strictPort'],{
-  stdio:'inherit',env:{...process.env,VITE_PROXY_TARGET:'http://127.0.0.1:8000'}
+const frontend=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5174','--strictPort'],{
+  stdio:'inherit',env:{...process.env,VITE_PROXY_TARGET:'http://127.0.0.1:8001'}
 })
 async function ready(url){
   for(let i=0;i<100;i++){try{if((await fetch(url)).ok)return}catch{};await new Promise(r=>setTimeout(r,300))}
@@ -19,11 +19,11 @@ async function ready(url){
 }
 let browser
 try {
-  await Promise.all([ready('http://127.0.0.1:8000/api/health'),ready('http://127.0.0.1:5173/api/health')])
+  await Promise.all([ready('http://127.0.0.1:8001/api/health'),ready('http://127.0.0.1:5174/api/health')])
   browser=await chromium.launch({headless:true})
   const page=await browser.newPage({viewport:{width:1440,height:980},acceptDownloads:true})
   const errors=[];page.on('pageerror',e=>errors.push(e.message))
-  const url='http://127.0.0.1:5173'
+  const url='http://127.0.0.1:5174'
   mkdirSync('visual-output',{recursive:true})
   // Direct workspace navigation survives registration, then uses real API.
   await page.goto(url+'/workflow')
@@ -80,9 +80,13 @@ try {
   // Actual server-computed frontier under a restrictive budget.
   await page.getByRole('link',{name:'Optimization Lab',exact:true}).click()
   await page.getByRole('heading',{name:'Optimization Lab'}).waitFor()
-  await page.getByRole('button',{name:'Compute Pareto frontier'}).click({timeout:15000})
+  await page.getByRole('table').waitFor()
   await page.getByLabel('Maximum listed price').fill('1.2')
+  const calculation=page.waitForResponse(r=>r.url().includes('/api/studio/optimization?')&&new URL(r.url()).searchParams.get('budget')==='1.2'&&r.ok())
   await page.getByRole('button',{name:'Compute Pareto frontier'}).click()
+  const computed=await (await calculation).json()
+  assert.equal(computed.candidates.length,1)
+  await page.getByText(/Last calculation: .*budget 1\.2 cr/).waitFor()
   await page.getByText('Preference-based choice: Compact Summary',{exact:true}).waitFor()
   const table=page.getByRole('table')
   assert.equal(await table.getByRole('row').count(),2)
