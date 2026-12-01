@@ -17,7 +17,7 @@ from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank
 from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, AgentProviderError, execute_agent
 from app.services.utility_agents import UtilityError
-from app.services import learning
+from app.services import learning, studio
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
 MAX_FILE = 10 * 1024 * 1024
@@ -70,7 +70,9 @@ def used_trials(db, user_id):
 
 def run_payload(row, db=None):
     telemetry = db.query(LearningObservation).filter_by(execution_id=row.id).first() if db is not None else None
-    return {"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry)} if telemetry else None,
+    discovery = db.get(DiscoveryRequest,row.discovery_id) if db is not None else None
+    studio_kind = discovery.interpretation.get("studio_kind") if discovery else None
+    return {"studio_kind":studio_kind,"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry)} if telemetry else None,
             "id": row.id, "discovery_id": row.discovery_id, "task_id": row.task_id,
             "agent_id": row.agent_id, "mode": row.mode, "charged_credits": row.charged_units / 10,
             "result": row.result, "created_at": row.created_at.isoformat()}
@@ -135,6 +137,8 @@ def get_discovery(discovery_id: str, user: User = Depends(get_current_user), db:
 @router.post("/discoveries/{discovery_id}/confirm")
 def confirm(discovery_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = owned_discovery(db, user.id, discovery_id)
+    if row.interpretation.get("studio_kind"):
+        raise HTTPException(409, "Approve the plan in the Studio")
     if row.interpretation.get("status") not in (None, "ready") or not row.interpretation["tasks"]:
         raise HTTPException(422, "No supported tasks were identified")
     row.confirmed = True
@@ -173,6 +177,10 @@ def run_agent(
             raise HTTPException(409, "Request key already used")
         return run_payload(previous, db)
     agent = AGENTS[agent_id]
+    if row.interpretation.get("studio_kind"):
+        text, language, approved_options = studio.enforce_node(db,row,task,agent_id,mode,request_key)
+        options = json.dumps(approved_options)
+        source_run_id = ""
     trial_key = f"{user.id}:{agent_id}" if mode == "trial" else None
     if trial_key and agent_id in used_trials(db, user.id):
         raise HTTPException(409, "Your free trial for this agent has already been used")
