@@ -48,7 +48,7 @@ def test_simulation_is_reproducible_and_bounded():
 
 def test_feedback_is_persistent_idempotent_and_private(client,auth_headers,db,monkeypatch):
     monkeypatch.setattr(llm,"_request_model",lambda *args:llm.Interpretation(status="ready",summary="Summarize",question=None,
-        tasks=[llm.Task(capability="summarize",objective="summarize",depends_on=None)],language=None,assumptions=[]))
+        tasks=[llm.Task(capability="summarize",objective="summarize",depends_on=None,source_text=None)],language=None,assumptions=[]))
     base="/api/marketplace"
     assert client.get(base+"/learning",headers=auth_headers).json()["updates"]==0
     created=client.post(base+"/discoveries",headers=auth_headers,json={"request":"Summarize a text","preferences":{"input_type":"text","ranking_mode":"adaptive"}})
