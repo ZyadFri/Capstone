@@ -1,11 +1,14 @@
 import { NavLink } from 'react-router-dom'
-import { Bot, Boxes, Brain, CircleHelp, Home, Sparkles, UserRound } from 'lucide-react'
+import { Bot, Boxes, Brain, CircleHelp, Home, Sparkles, UserRound, Workflow, SlidersHorizontal, Swords } from 'lucide-react'
 import clsx from 'clsx'
 
 const links = [
   { to: '/', label: 'Home', Icon: Home, end: true },
   { to: '/marketplace', label: 'Orchestrator', Icon: Sparkles, end: false },
   { to: '/agents', label: 'Agent registry', Icon: Boxes, end: false },
+  { to: '/workflow', label: 'Workflow Studio', Icon: Workflow, end: true },
+  { to: '/optimization', label: 'Optimization Lab', Icon: SlidersHorizontal, end: true },
+  { to: '/arena', label: 'Agent Arena', Icon: Swords, end: true },
   { to: '/learning', label: 'Learning Lab', Icon: Brain, end: true },
   { to: '/profile', label: 'Profile', Icon: UserRound, end: true },
 ]
@@ -19,7 +22,7 @@ export default function HomeSidebar() {
           <div><p className="font-display text-[15px] font-semibold tracking-[.04em] text-[#7A1B2E]">PROMPTLY</p><p className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-[.11em] text-[#a9838c]">Agent marketplace</p></div>
         </div>
       </div>
-      <nav className="flex-1 px-3 py-4">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[.11em] text-[#746879]">Workspace</p>
         <div className="space-y-1">
           {links.map(({ to, label, Icon, end }) => (

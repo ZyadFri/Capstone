@@ -52,6 +52,7 @@ export interface DiscoveryTask {
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
+  studio_kind?: 'workflow' | 'arena' | null
   learning?: {elapsed_ms:number; rating:number|null; reward:number|null} | null
   charged_credits: number; result: Record<string, any>; created_at: string
 }
