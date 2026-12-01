@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 import math
 import json
+from time import perf_counter
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -11,11 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User
+from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User, LearningObservation
 from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank_agents
 from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, AgentProviderError, execute_agent
 from app.services.utility_agents import UtilityError
+from app.services import learning
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
 MAX_FILE = 10 * 1024 * 1024
@@ -27,6 +29,7 @@ class Preferences(BaseModel):
     max_credits: float = Field(default=10, ge=0.1, le=200, allow_inf_nan=False)
     quality_weight: int = Field(default=50, ge=0, le=100)
     speed_weight: int = Field(default=30, ge=0, le=100)
+    ranking_mode: Literal["static", "adaptive"] = "static"
 
 
 class DiscoveryInput(BaseModel):
@@ -65,8 +68,10 @@ def used_trials(db, user_id):
     return {row[0] for row in db.query(AgentExecution.agent_id).filter_by(user_id=user_id, mode="trial").all()}
 
 
-def run_payload(row):
-    return {"id": row.id, "discovery_id": row.discovery_id, "task_id": row.task_id,
+def run_payload(row, db=None):
+    telemetry = db.query(LearningObservation).filter_by(execution_id=row.id).first() if db is not None else None
+    return {"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry)} if telemetry else None,
+            "id": row.id, "discovery_id": row.discovery_id, "task_id": row.task_id,
             "agent_id": row.agent_id, "mode": row.mode, "charged_credits": row.charged_units / 10,
             "result": row.result, "created_at": row.created_at.isoformat()}
 
@@ -75,13 +80,14 @@ def discovery_payload(db, row):
     trial_ids = used_trials(db, row.user_id) if row.confirmed else set()
     groups = []
     if row.confirmed:
+        policy = learning.fit(learning.recent(db, row.user_id))
         for task in row.interpretation["tasks"]:
-            matches = rank_agents(task, row.preferences)
+            matches = learning.adaptive_rank(rank_agents(task, row.preferences), task, row.preferences, len(row.request), policy)
             groups.append({"task": task, "agents": [{**a, "trial_available": a["id"] not in trial_ids} for a in matches]})
     runs = db.query(AgentExecution).filter_by(discovery_id=row.id, user_id=row.user_id).order_by(AgentExecution.created_at.desc()).all() if row.confirmed else []
     return {"id": row.id, "request": row.request, "preferences": row.preferences,
             "interpretation": row.interpretation, "confirmed": row.confirmed,
-            "groups": groups, "runs": [run_payload(run) for run in runs]}
+            "groups": groups, "runs": [run_payload(run, db) for run in runs]}
 
 
 @router.get("/catalog")
@@ -165,7 +171,7 @@ def run_agent(
     if previous:
         if (previous.discovery_id, previous.task_id, previous.agent_id, previous.mode) != (discovery_id, task_id, agent_id, mode):
             raise HTTPException(409, "Request key already used")
-        return run_payload(previous)
+        return run_payload(previous, db)
     agent = AGENTS[agent_id]
     trial_key = f"{user.id}:{agent_id}" if mode == "trial" else None
     if trial_key and agent_id in used_trials(db, user.id):
@@ -201,16 +207,26 @@ def run_agent(
         if not text.strip() or len(text) > MAX_TEXT:
             raise HTTPException(422, "Provide 1–100,000 characters of source text")
     language = language or row.interpretation.get("language") or "French"
+    # Actual elapsed time covers the selected engine, not the discovery request.
+    started = perf_counter()
+    def failed_attempt():
+        db.add(learning.observation(user.id, None, agent, task, row.preferences, len(row.request),
+                                   (perf_counter()-started)*1000, 0, "failed"))
+        db.commit()
+
     # The selector is not involved in execution. Only this explicitly requested agent runs.
     try:
         result = safe_json(execute_agent(agent_id, text, asset, language, task["capability"], parsed_options))
     except UtilityError as exc:
         raise HTTPException(422, f"{exc} No credits were charged.") from None
     except AgentProviderError as exc:
+        failed_attempt()
         raise HTTPException(503, f"{exc} No credits were charged.") from None
     except Exception:
+        failed_attempt()
         raise HTTPException(422, "The agent could not process this input. No credits were charged.") from None
 
+    elapsed_ms = (perf_counter()-started)*1000
     # Commit the debit and result together. Concurrent paid runs cannot overspend.
     # A unique trial key enforces one successful trial per account per agent.
     if charge:
@@ -225,14 +241,17 @@ def run_agent(
         trial_key=trial_key, request_key=key, result=result)
     db.add(execution)
     try:
+        db.flush()
+        db.add(learning.observation(user.id, execution.id, agent, task, row.preferences, len(row.request),
+                                    elapsed_ms, charge, "success"))
         db.commit()
     except IntegrityError:
         db.rollback()
         existing = db.query(AgentExecution).filter_by(user_id=user.id, request_key=key).first()
         if existing and (existing.discovery_id, existing.task_id, existing.agent_id, existing.mode) == (discovery_id, task_id, agent_id, mode):
-            return run_payload(existing)
+            return run_payload(existing, db)
         raise HTTPException(409, "Trial or execution request already used") from None
-    return run_payload(execution)
+    return run_payload(execution, db)
 
 
 @router.get("/executions/{run_id}")
@@ -240,4 +259,45 @@ def get_execution(run_id: str, user: User = Depends(get_current_user), db: Sessi
     row = db.get(AgentExecution, run_id)
     if not row or row.user_id != user.id:
         raise HTTPException(404, "Execution not found")
-    return run_payload(row)
+    return run_payload(row, db)
+
+
+class RatingInput(BaseModel):
+    rating: int = Field(ge=1, le=5)
+
+
+class SimulationInput(BaseModel):
+    episodes: int = Field(default=500, ge=50, le=2000)
+    seed: int = Field(default=42, ge=0, le=1000000)
+    quality_weight: int = Field(default=50, ge=0, le=100)
+    speed_weight: int = Field(default=30, ge=0, le=100)
+    alpha: float = Field(default=learning.ALPHA, ge=0, le=1, allow_inf_nan=False)
+
+
+@router.get("/learning")
+def learning_dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return learning.dashboard(learning.recent(db, user.id))
+
+
+@router.post("/learning/simulate")
+def learning_simulate(body: SimulationInput, user: User = Depends(get_current_user)):
+    return learning.simulate(**body.model_dump())
+
+
+@router.post("/executions/{run_id}/feedback")
+def learning_feedback(run_id: str, body: RatingInput, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    run = db.get(AgentExecution, run_id)
+    if not run or run.user_id != user.id:
+        raise HTTPException(404, "Execution not found")
+    observation = db.query(LearningObservation).filter_by(execution_id=run_id, user_id=user.id).first()
+    if not observation:
+        raise HTTPException(409, "This run predates learning telemetry")
+    # Atomic write: a repeated submission cannot add another learning event.
+    if observation.rating is None:
+        db.execute(update(LearningObservation).where(LearningObservation.id == observation.id,
+            LearningObservation.rating.is_(None)).values(rating=body.rating))
+        db.commit()
+        db.refresh(observation)
+    if observation.rating != body.rating:
+        raise HTTPException(409, "Feedback is already recorded for this run")
+    return run_payload(run, db)

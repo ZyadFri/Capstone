@@ -56,3 +56,20 @@ class AgentExecution(Base):
     request_key = Column(String(36), nullable=False)
     result = Column(JSON, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class LearningObservation(Base):
+    """One actual execution attempt; feedback is stored on the same successful row."""
+    __tablename__ = "learning_observations"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    execution_id = Column(String(36), ForeignKey("agent_executions.id"), nullable=True, unique=True)
+    agent_id = Column(String(80), nullable=False)
+    capability = Column(String(80), nullable=False)
+    context = Column(JSON, nullable=False)
+    elapsed_ms = Column(Integer, nullable=False)
+    price_units = Column(Integer, nullable=False)
+    charged_units = Column(Integer, nullable=False)
+    outcome = Column(String(20), nullable=False)
+    rating = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

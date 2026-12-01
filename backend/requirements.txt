@@ -24,3 +24,6 @@ python-docx>=1.1
 reportlab>=4.2
 pint>=0.24
 vaderSentiment>=3.3.2
+
+# Explicit dependency for contextual-bandit linear algebra (also used by pandas).
+numpy>=1.26
