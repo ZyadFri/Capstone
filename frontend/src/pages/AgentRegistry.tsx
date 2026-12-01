@@ -7,8 +7,8 @@ import { authError } from '../services/authErrors'
 import { useAuthStore } from '../store/auth'
 import './AgentRegistry.css'
 
-const categories = [{id:'all',label:'All',icon:Layers},{id:'documents',label:'Documents',icon:FileText},{id:'data',label:'Data',icon:Database},{id:'vision',label:'Vision',icon:Eye},{id:'audio',label:'Audio',icon:AudioWaveform},{id:'code',label:'Code',icon:Code2},{id:'math',label:'Math',icon:Sigma}]
-const featured = ['paper-dataset','signal-summary','code-check','data-scout','pixel-forge','audio-script']
+const categories = [{id:'all',label:'All',icon:Layers},{id:'research',label:'Research',icon:Sparkles},{id:'documents',label:'Documents',icon:FileText},{id:'data',label:'Data',icon:Database},{id:'vision',label:'Vision',icon:Eye},{id:'audio',label:'Audio',icon:AudioWaveform},{id:'code',label:'Code',icon:Code2},{id:'math',label:'Math',icon:Sigma},{id:'education',label:'Education',icon:FileText},{id:'lifestyle',label:'Lifestyle',icon:Star},{id:'productivity',label:'Productivity',icon:Zap}]
+const featured = ['multi-agent-researcher','devpulse-ai','deep-research','system-architect','teaching-team','coding-team','uiux-feedback','ai-journalist','meal-planner','competitor-intelligence','seo-audit','meeting-agent','paper-dataset','signal-summary','code-check','data-scout','pixel-forge','audio-script']
 const requests: Record<string,string> = {
   'paper-dataset':'Extract the text and metadata from my scientific PDF.',
   'signal-summary':'Summarize my text into a detailed brief.',
@@ -24,6 +24,18 @@ const requests: Record<string,string> = {
   'unit-convert':'Convert a measurement between units.',
   'doc-forge':'Create a document from my text.',
   'archive-pro':'Compress my file into a ZIP archive.',
+  'multi-agent-researcher':'Research the current evidence about retrieval-augmented generation and compare major perspectives.',
+  'devpulse-ai':'Find recent developer signals about open-source AI agents.',
+  'deep-research':'Perform deep research on the current state of small language models and produce a cited report.',
+  'system-architect':'Design a secure, scalable architecture for a multi-tenant SaaS application.',
+  'teaching-team':'Create an intermediate learning package for understanding retrieval-augmented generation.',
+  'coding-team':'Build a small TypeScript REST API with validation and include a test plan.',
+  'uiux-feedback':'Review my uploaded interface screenshot for usability and accessibility.',
+  'ai-journalist':'Research and write a balanced sourced article about recent AI agent developments.',
+  'meal-planner':'Create a seven-day vegetarian meal plan for two people with a practical shopping list.',
+  'competitor-intelligence':'Analyze the public positioning of leading AI assistant products and identify market gaps.',
+  'seo-audit':'Audit https://example.com for technical and content SEO opportunities.',
+  'meeting-agent':'Prepare a meeting brief for a partnership discussion with an AI infrastructure company.',
 }
 const formatPrice = (v:number)=>v.toFixed(2)
 const speed = (a:MarketplaceAgent)=>Number(a.latency.match(/\d+(?:\.\d+)?/)?.[0]||0)
@@ -49,6 +61,7 @@ function RegistryCard({agent,saved,onSave}:{agent:MarketplaceAgent;saved:boolean
         {available?<Link className="registry-use" to={'/marketplace?request='+encodeURIComponent(request)+'&agent='+encodeURIComponent(agent.id)}>Use agent <ArrowRight size={14}/></Link>:<button className="registry-use" disabled title={agent.setup||'Setup required'}>Unavailable</button>}
       </div>
       {!available&&<p className="registry-setup">{agent.setup}</p>}
+      {agent.provider_status&&<p className="registry-setup" title={agent.provider_status.map(p=>p.provider+': '+p.status).join('\n')}>{agent.provider_status.filter(p=>!p.required).every(p=>p.configured)?'Optional providers configured':'Public fallbacks active; optional provider keys can improve coverage'}</p>}
     </div>
   </article>
 }

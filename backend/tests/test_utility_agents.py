@@ -22,7 +22,7 @@ def csv_asset():
 
 
 def test_registry_is_connected():
-    assert len(AGENTS)==28
+    assert len(AGENTS)==40
     for cap in LABELS:
         assert any(cap in a.capabilities and INPUTS[cap] in a.accepts for a in AGENTS.values())
 

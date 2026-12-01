@@ -65,9 +65,15 @@ Windows quick setup: run `setup-openai.bat` to enter a key privately, save it on
 
 Run the live translation smoke test from backend: `venv\Scripts\python.exe -m app.services.translation_smoke_test`. It makes real OpenAI requests but does not spend virtual wallet credits.
 
-## Expanded utility marketplace
+## Expanded agent marketplace
 
-28 registered agents include local PDF/image tools, CSV cleanup/charting, table conversion, Python linting, QR generation, math, text statistics, document generation, unit conversion, pattern masking, ZIP tools, VADER sentiment, offline speech, OCR and local vision/audio models. Results support downloadable files and image/audio previews. OpenAI-powered Deep Summary and Polyglot use the existing backend API key.
+40 registered agents include the original 28 local and LLM utilities plus 12 advanced workflows: Multi-Agent Researcher, DevPulse AI, Deep Research, AI System Architect, AI Teaching Team, AI Coding Team, UI/UX Feedback, AI Journalist, AI Meal Planner, Competitor Intelligence, SEO Audit and AI Meeting Agent. The advanced workflows preserve the same discovery, explicit approval, free-trial, virtual-credit and atomic billing behavior as every other marketplace agent.
+
+Advanced agents use the existing server-only OpenAI configuration for typed structured synthesis. Their tools use bounded public sources such as GitHub, arXiv, Hugging Face, Hacker News, TheMealDB and public webpages. User-supplied URLs are limited to public HTTP(S) resources, checked against private/reserved addresses, restricted by content type and capped at 1 MB. Retrieved pages are treated as untrusted evidence. The coding team generates and reviews code but never executes it.
+
+Optional server-only keys can improve live coverage without changing the basic capability: `SERPER_API_KEY`, `FIRECRAWL_API_KEY`, `SPOONACULAR_API_KEY`, and `GITHUB_TOKEN`. Their state and active public fallback appear in the agent API and registry. Add them only to ignored `backend/.env`; never put credentials in frontend code or commits. See `backend/.env.example`. Apache 2.0 attribution for the upstream workflow inspiration is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The original utilities include local PDF/image tools, CSV cleanup/charting, table conversion, Python linting, QR generation, math, text statistics, document generation, unit conversion, pattern masking, ZIP tools, VADER sentiment, offline speech, OCR and local vision/audio models. Results support downloadable files and image/audio previews. OpenAI-powered agents use the existing backend API key.
 
 Run `start.bat --sync` after updating to install the new standard requirements. OCR requires Tesseract with English language data (Windows installer or Linux package); offline speech uses Windows System.Speech or Linux eSpeak. BackgroundErase, AudioScript and ObjectVision require optional dependencies: `cd backend` then `venv\\Scripts\\python.exe -m pip install -r requirements-optional.txt`. These packages are large and models may download on first run. Agents requiring setup appear in the registry but are excluded from recommendations. YOLO/Ultralytics licensing needs review before commercial distribution. Local estimates are illustrative, not benchmark scores.
 

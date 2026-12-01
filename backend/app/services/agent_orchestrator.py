@@ -51,6 +51,18 @@ REGISTRY = (
     AgentSpec("smart-clean", "SmartClean", "Clean CSV duplicates and impute numeric medians and categorical modes.", ("clean_csv",), ("csv",), "file", 30, 0.85, 5, "burgundy", "data"),
     AgentSpec("fast-ocr", "FastOCR", "Quick English OCR on a downscaled image using Tesseract.", ("ocr",), ("image",), "document_text", 10, 0.65, 3, "burgundy", "vision"),
     AgentSpec("smart-ocr", "SmartOCR", "English OCR with contrast enhancement and upscaling using Tesseract.", ("ocr",), ("image",), "document_text", 30, 0.85, 8, "burgundy", "vision"),
+    AgentSpec("multi-agent-researcher", "Multi-Agent Researcher", "Coordinates web research, source analysis and skeptical editing into a cited report.", ("research_multi",), ("text",), "research_report", 48, 0.90, 28, "violet", "research"),
+    AgentSpec("devpulse-ai", "DevPulse AI", "Collects recent developer signals from GitHub, arXiv, Hugging Face and Hacker News and synthesizes risks and opportunities.", ("developer_intelligence",), ("text",), "developer_briefing", 45, 0.88, 25, "blue", "research"),
+    AgentSpec("deep-research", "Deep Research", "Runs broad web research, reads public sources and produces a structured evidence-led report.", ("deep_research",), ("text",), "research_report", 65, 0.94, 40, "violet", "research"),
+    AgentSpec("system-architect", "AI System Architect", "Designs production system architecture, data flow, technology choices, security and delivery plans.", ("design_architecture",), ("text",), "architecture", 42, 0.90, 22, "blue", "code"),
+    AgentSpec("teaching-team", "AI Teaching Team", "Combines professor, curriculum, librarian and teaching-assistant roles into a learning package.", ("create_learning_package",), ("text",), "learning_package", 38, 0.89, 24, "green", "education"),
+    AgentSpec("coding-team", "AI Coding Team", "Designs, generates and reviews code with a test plan, without executing submitted or generated code.", ("generate_code_project",), ("text",), "code_project", 48, 0.91, 25, "blue", "code"),
+    AgentSpec("uiux-feedback", "UI/UX Feedback", "Analyzes an uploaded interface screenshot for usability, visual design and accessibility issues.", ("review_uiux",), ("image",), "uiux_review", 36, 0.88, 20, "rose", "vision"),
+    AgentSpec("ai-journalist", "AI Journalist", "Researches, fact-checks, writes and edits a sourced article from a clear editorial brief.", ("write_sourced_article",), ("text",), "article", 46, 0.90, 30, "burgundy", "research"),
+    AgentSpec("meal-planner", "AI Meal Planner", "Creates recipes, a meal plan and shopping list using public recipe data and stated dietary constraints.", ("plan_meals",), ("text",), "meal_plan", 30, 0.86, 18, "green", "lifestyle"),
+    AgentSpec("competitor-intelligence", "Competitor Intelligence", "Researches public competitor positioning and produces evidence-based strengths, gaps and watch items.", ("analyze_competitors",), ("text",), "competitor_report", 58, 0.91, 35, "violet", "research"),
+    AgentSpec("seo-audit", "SEO Audit", "Safely fetches a public webpage and produces technical, content and keyword recommendations.", ("audit_seo",), ("text",), "seo_report", 50, 0.90, 30, "green", "research"),
+    AgentSpec("meeting-agent", "AI Meeting Agent", "Researches public context and prepares an agenda, talking points, questions, risks and follow-up plan.", ("prepare_meeting",), ("text",), "meeting_brief", 35, 0.87, 20, "blue", "productivity"),
 )
 AGENTS = {agent.id: agent for agent in REGISTRY}
 # Optional engines are only recommended when their dependencies are present.
@@ -65,7 +77,7 @@ def availability(agent_id):
         package = {"background-erase": "rembg", "audio-script": "faster_whisper", "object-vision": "ultralytics"}[agent_id]
         if not importlib.util.find_spec(package):
             return False, "Install backend/requirements-optional.txt and restart; model weights may download on first use."
-    elif agent_id in {"polyglot", "deep-summary"}:
+    elif agent_id in {"polyglot", "deep-summary", "multi-agent-researcher", "devpulse-ai", "deep-research", "system-architect", "teaching-team", "coding-team", "uiux-feedback", "ai-journalist", "meal-planner", "competitor-intelligence", "seo-audit", "meeting-agent"}:
         if not settings.OPENAI_API_KEY.get_secret_value().strip():
             return False, "Configure OpenAI in backend/.env."
     return True, None
@@ -74,15 +86,21 @@ def availability(agent_id):
 def active_agents():
     return [a for a in REGISTRY if availability(a.id)[0]]
 
-LABELS = {"extract_pdf": "Extract a PDF", "summarize": "Summarize text", "translate": "Translate text", "analyze_csv": "Analyze CSV data", "ocr": "Read text from an image", "pdf_split": "Split PDF pages", "pdf_compress": "Compress a PDF", "pdf_merge": "Merge PDFs in a ZIP archive", "image_resize": "Resize an image", "image_compress": "Compress an image", "image_convert": "Convert image format", "clean_csv": "Clean CSV data", "chart_csv": "Create a chart from CSV", "convert_table": "Convert a spreadsheet or table", "check_code": "Check Python code", "qr_code": "Generate a QR code", "text_to_speech": "Generate speech audio", "math": "Solve or calculate a math expression", "text_stats": "Analyze text statistics", "make_document": "Create a document from text", "unit_convert": "Convert measurement units", "mask_text": "Mask sensitive text patterns", "zip_create": "Compress a file into ZIP", "zip_extract": "Extract a ZIP archive", "remove_background": "Remove image background", "transcribe": "Transcribe audio", "detect_objects": "Detect objects in an image", "sentiment": "Analyze English sentiment"}
-INPUTS = {"extract_pdf":"pdf","summarize":"text","translate":"text","analyze_csv":"csv", "ocr": "image", "pdf_split": "pdf", "pdf_compress": "pdf", "pdf_merge": "zip", "image_resize": "image", "image_compress": "image", "image_convert": "image", "clean_csv": "csv", "chart_csv": "csv", "convert_table": "table", "check_code": "text", "qr_code": "text", "text_to_speech": "text", "math": "text", "text_stats": "text", "make_document": "text", "unit_convert": "text", "mask_text": "text", "zip_create": "file", "zip_extract": "zip", "remove_background": "image", "transcribe": "audio", "detect_objects": "image", "sentiment": "text"}
+LABELS = {"extract_pdf": "Extract a PDF", "summarize": "Summarize text", "translate": "Translate text", "analyze_csv": "Analyze CSV data", "ocr": "Read text from an image", "pdf_split": "Split PDF pages", "pdf_compress": "Compress a PDF", "pdf_merge": "Merge PDFs in a ZIP archive", "image_resize": "Resize an image", "image_compress": "Compress an image", "image_convert": "Convert image format", "clean_csv": "Clean CSV data", "chart_csv": "Create a chart from CSV", "convert_table": "Convert a spreadsheet or table", "check_code": "Check Python code", "qr_code": "Generate a QR code", "text_to_speech": "Generate speech audio", "math": "Solve or calculate a math expression", "text_stats": "Analyze text statistics", "make_document": "Create a document from text", "unit_convert": "Convert measurement units", "mask_text": "Mask sensitive text patterns", "zip_create": "Compress a file into ZIP", "zip_extract": "Extract a ZIP archive", "remove_background": "Remove image background", "transcribe": "Transcribe audio", "detect_objects": "Detect objects in an image", "sentiment": "Analyze English sentiment", "research_multi": "Research a topic with multiple roles", "developer_intelligence": "Research recent developer signals", "deep_research": "Perform deep research", "design_architecture": "Design a software architecture", "create_learning_package": "Create a learning package", "generate_code_project": "Generate and review a code project", "review_uiux": "Review a UI/UX screenshot", "write_sourced_article": "Research and write a sourced article", "plan_meals": "Create a meal plan", "analyze_competitors": "Analyze competitors", "audit_seo": "Audit a public webpage for SEO", "prepare_meeting": "Prepare for a meeting"}
+INPUTS = {"extract_pdf":"pdf","summarize":"text","translate":"text","analyze_csv":"csv", "ocr": "image", "pdf_split": "pdf", "pdf_compress": "pdf", "pdf_merge": "zip", "image_resize": "image", "image_compress": "image", "image_convert": "image", "clean_csv": "csv", "chart_csv": "csv", "convert_table": "table", "check_code": "text", "qr_code": "text", "text_to_speech": "text", "math": "text", "text_stats": "text", "make_document": "text", "unit_convert": "text", "mask_text": "text", "zip_create": "file", "zip_extract": "zip", "remove_background": "image", "transcribe": "audio", "detect_objects": "image", "sentiment": "text", "research_multi": "text", "developer_intelligence": "text", "deep_research": "text", "design_architecture": "text", "create_learning_package": "text", "generate_code_project": "text", "review_uiux": "image", "write_sourced_article": "text", "plan_meals": "text", "analyze_competitors": "text", "audit_seo": "text", "prepare_meeting": "text"}
 
 
 
 def public_agent(agent: AgentSpec) -> dict:
     available, setup = availability(agent.id)
-    return {**asdict(agent), "available": available, "setup": setup, "credit_cost": agent.price_units / 10,
-            "quality_estimate": agent.quality, "latency": f"~{agent.latency_seconds} sec"}
+    payload = {**asdict(agent), "available": available, "setup": setup, "credit_cost": agent.price_units / 10,
+               "quality_estimate": agent.quality, "latency": f"~{agent.latency_seconds} sec"}
+    if agent.id in {"multi-agent-researcher", "devpulse-ai", "deep-research", "system-architect", "teaching-team", "coding-team", "uiux-feedback", "ai-journalist", "meal-planner", "competitor-intelligence", "seo-audit", "meeting-agent"}:
+        from app.services.advanced_agents import SCHEMAS, provider_status
+        payload["provider_status"] = provider_status(agent.id)
+        payload["input_schema"] = {"type": agent.accepts[0], "options": {"brief": "string"} if agent.id == "uiux-feedback" else ({"ingredients": "string"} if agent.id == "meal-planner" else {})}
+        payload["output_schema"] = SCHEMAS[agent.id].model_json_schema()
+    return payload
 
 
 def rank_agents(task: dict, preferences: dict) -> list[dict]:

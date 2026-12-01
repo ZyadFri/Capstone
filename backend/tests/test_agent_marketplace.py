@@ -27,6 +27,8 @@ def mock_interpretation_model(monkeypatch):
             language=language, assumptions=[])
     monkeypatch.setattr(llm, "_request_model", reply)
     from app.services import agent_orchestrator
+    from pydantic import SecretStr
+    monkeypatch.setattr(agent_orchestrator.settings, "OPENAI_API_KEY", SecretStr(""))
     original = agent_orchestrator.availability
     monkeypatch.setattr(agent_orchestrator, "availability", lambda aid: (True, None) if aid == "polyglot" else original(aid))
 

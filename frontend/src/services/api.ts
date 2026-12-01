@@ -41,6 +41,8 @@ export interface MarketplaceAgent {
   id: string; name: string; description: string; capabilities: string[]; accepts: string[]
   produces: string; credit_cost: number; quality_estimate: number; latency: string; accent: string
   category?: string; available?: boolean; setup?: string | null; trial_available: boolean; match_score?: number; selection_reason?: string
+  provider_status?: Array<{provider:string;configured:boolean;required:boolean;status:string}>
+  input_schema?: Record<string,any>; output_schema?: Record<string,any>
 }
 export interface DiscoveryTask {
   id: string; capability: string; label: string; objective?: string; source_text?: string | null; input_type: InputFormat; depends_on: string | null

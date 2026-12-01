@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     OPENAI_API_KEY: SecretStr = SecretStr("")
     OPENAI_MODEL: str = "gpt-4.1-mini"
+    SERPER_API_KEY: SecretStr = SecretStr("")
+    FIRECRAWL_API_KEY: SecretStr = SecretStr("")
+    SPOONACULAR_API_KEY: SecretStr = SecretStr("")
+    GITHUB_TOKEN: SecretStr = SecretStr("")
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore"

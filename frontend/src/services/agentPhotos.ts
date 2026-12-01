@@ -27,7 +27,19 @@ const ids: Record<string, number> = {
   "deep-summary": 8547748,
   "smart-clean": 37085304,
   "fast-ocr": 16603873,
-  "smart-ocr": 20762578
+  "smart-ocr": 20762578,
+  "multi-agent-researcher": 3183150,
+  "devpulse-ai": 3861969,
+  "deep-research": 256381,
+  "system-architect": 3861958,
+  "teaching-team": 3184328,
+  "coding-team": 574071,
+  "uiux-feedback": 196644,
+  "ai-journalist": 261949,
+  "meal-planner": 1640777,
+  "competitor-intelligence": 3184465,
+  "seo-audit": 590016,
+  "meeting-agent": 1181396
 }
 export function agentPhoto(id: string) {
   const photo = ids[id] || 10041250

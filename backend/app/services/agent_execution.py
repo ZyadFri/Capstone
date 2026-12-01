@@ -147,6 +147,15 @@ def _analyze_csv(asset: Asset) -> dict[str, Any]:
 
 
 def execute_agent(agent_id: str, text: str, asset: Asset | None, language: str, capability: str | None = None, options: dict | None = None) -> dict[str, Any]:
+    if agent_id in {"multi-agent-researcher", "devpulse-ai", "deep-research", "system-architect", "teaching-team", "coding-team", "uiux-feedback", "ai-journalist", "meal-planner", "competitor-intelligence", "seo-audit", "meeting-agent"}:
+        from app.services.advanced_agents import AdvancedAgentError, AdvancedProviderError, execute_advanced
+        try:
+            return execute_advanced(agent_id, text, asset, options or {})
+        except AdvancedAgentError as exc:
+            from app.services.utility_agents import UtilityError
+            raise UtilityError(str(exc)) from None
+        except AdvancedProviderError as exc:
+            raise AgentProviderError(str(exc)) from None
     if agent_id == "paper-dataset" and asset:
         return _extract_pdf(asset)
     if agent_id == "data-scout" and asset:
