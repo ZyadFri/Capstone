@@ -43,7 +43,8 @@ def plan_nodes(nodes, budget, kind):
     ordered = topo(nodes)
     if kind == "arena" and (len(ordered) != 2 or any(n["parents"] for n in ordered)
                            or len({n["agent_id"] for n in ordered}) != 2
-                           or len({n["capability"] for n in ordered}) != 1):
+                           or len({n["capability"] for n in ordered}) != 1
+                           or len({n["language"] for n in ordered}) != 1):
         raise HTTPException(422, "Arena requires two distinct agents for the same root task")
     tasks = []
     for n in ordered:
@@ -64,7 +65,7 @@ def plan_nodes(nodes, budget, kind):
         if any(mapped[p]["output_type"] not in TEXT_OUTPUTS for p in n["parents"]):
             raise HTTPException(422, "Only text-producing nodes can feed another node; reports and files must be terminal")
     total = sum(t["price_units"] for t in tasks)
-    if total > round(budget*10):
+    if total/10 > budget + 1e-9:
         raise HTTPException(422, "Total listed price exceeds your approved budget")
     return tasks, total
 
@@ -116,8 +117,17 @@ def dominates(a,b):
 def optimize(capability, input_type, budget, min_quality, max_latency, q, speed):
     if capability not in LABELS or input_type not in {"text","pdf","csv","table","image","audio","zip","file"}:
         raise HTTPException(422, "Invalid task or input type")
+    # AgentSpec.accepts is shared across all its capabilities; use the actual
+    # capability input contract to avoid treating (e.g.) a PDF as a ZIP merge.
+    valid_inputs={INPUTS[capability]}
+    if capability=="convert_table":
+        valid_inputs.add("csv")
+    if capability=="zip_create":
+        valid_inputs.add("zip")
     prefs={"max_credits":budget,"quality_weight":q,"speed_weight":speed}
     ranked=rank_agents({"capability":capability,"input_type":input_type},prefs)
+    if input_type not in valid_inputs:
+        ranked=[]
     feasible=[a for a in ranked if a["quality_estimate"]*100>=min_quality and a["latency_seconds"]<=max_latency]
     for a in feasible:
         a["dominated_by"]=[b["id"] for b in feasible if b["id"]!=a["id"] and dominates(b,a)]

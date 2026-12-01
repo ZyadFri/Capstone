@@ -97,3 +97,21 @@ def test_optimization_real_constraints(client,auth_headers):
     assert data["basis"]=="catalog_estimates" and data["frontier_ids"]==["compact-summary"]
     assert data["recommended_id"]=="compact-summary"
     assert client.get("/api/studio/optimization?capability=summarize&budget=.1",headers=auth_headers).json()["candidates"]==[]
+
+
+def test_studio_generic_execution_cannot_override_node_or_input(client,auth_headers):
+    p=make(client,auth_headers,"workflow",[node("x","compact-summary","summarize")],
+           text="The approved source contains the original research context and an important explanation of adaptive learning.").json()
+    assert approve(client,auth_headers,p).status_code==200
+    route="/api/marketplace/discoveries/"+p["id"]+"/execute"
+    body={"task_id":"x","agent_id":"signal-summary","mode":"paid","request_key":str(uuid4()),"text":"Unapproved source."}
+    assert client.post(route,headers=auth_headers,data=body).status_code==409
+    from app.services.studio import execution_key
+    body.update(agent_id="compact-summary",request_key=str(execution_key(p["id"],"x")))
+    r=client.post(route,headers=auth_headers,data=body)
+    assert r.status_code==201,r.text
+    assert "approved source" in r.json()["result"]["summary"]
+    assert "Unapproved source" not in r.json()["result"]["summary"]
+    assert execute(client,auth_headers,p,"x").json()["charged_credits"]==1.1
+    assert make(client,auth_headers,"workflow",[node("a","compact-summary","summarize")],budget=1.09).status_code==422
+    assert client.get("/api/studio/optimization?capability=pdf_merge&input_type=pdf",headers=auth_headers).json()["candidates"]==[]

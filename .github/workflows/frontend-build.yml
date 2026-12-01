@@ -39,6 +39,18 @@ jobs:
       - name: Browser layout and interaction checks
         run: node scripts/registry-visual.mjs
 
+      - name: Set up Python for real studio end-to-end tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies for browser tests
+        working-directory: backend
+        run: python -m pip install -r requirements.txt
+
+      - name: Real backend and browser studio checks
+        run: node scripts/studio-e2e.mjs
+
       - name: Upload registry screenshots
         if: always()
         uses: actions/upload-artifact@v4
