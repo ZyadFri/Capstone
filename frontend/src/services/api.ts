@@ -36,11 +36,13 @@ export interface Preferences {
   max_credits: number
   quality_weight: number
   speed_weight: number
+  ranking_mode?: 'static' | 'adaptive'
 }
 export interface MarketplaceAgent {
   id: string; name: string; description: string; capabilities: string[]; accepts: string[]
   produces: string; credit_cost: number; quality_estimate: number; latency: string; accent: string
   category?: string; available?: boolean; setup?: string | null; trial_available: boolean; match_score?: number; selection_reason?: string
+  learning?: {static_rank:number; estimated_reward:number; exploration_bonus:number; observations:number; active:boolean}
   provider_status?: Array<{provider:string;configured:boolean;required:boolean;status:string}>
   input_schema?: Record<string,any>; output_schema?: Record<string,any>
 }
@@ -50,6 +52,7 @@ export interface DiscoveryTask {
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
+  learning?: {elapsed_ms:number; rating:number|null; reward:number|null} | null
   charged_credits: number; result: Record<string, any>; created_at: string
 }
 export interface Discovery {
@@ -57,6 +60,19 @@ export interface Discovery {
   interpretation: { status?: 'ready' | 'clarification' | 'unsupported'; summary?: string; question?: string | null; tasks: DiscoveryTask[]; language: string | null; assumptions: string[]; method: string }
   groups: Array<{ task: DiscoveryTask; agents: MarketplaceAgent[] }>
   runs: AgentRun[]
+}
+export interface LearningStats {
+  attempts:number; successes:number; ratings:number; updates:number; pending_feedback:number; average_reward:number|null; history_limit:number; alpha:number
+  timeline:Array<{step:number;reward:number;average:number}>
+  agents:Array<{agent_id:string;attempts:number;successes:number;ratings:number;updates:number;average_latency_ms:number;average_reward:number|null}>
+}
+export interface SimulationConfig {episodes:number;seed:number;quality_weight:number;speed_weight:number;alpha:number}
+export interface SimulationPoint {episode:number;static:number;adaptive:number;oracle:number}
+export interface SimulationResult {synthetic:boolean;episodes:number;seed:number;alpha:number;weights:number[];curve:SimulationPoint[];final:SimulationPoint;agents:Array<{id:string;name:string;static:number;adaptive:number}>}
+export const learningApi = {
+  stats: ():Promise<LearningStats> => api.get('/marketplace/learning').then(r=>r.data),
+  simulate: (config:SimulationConfig):Promise<SimulationResult> => api.post('/marketplace/learning/simulate',config).then(r=>r.data),
+  feedback: (runId:string,rating:number):Promise<AgentRun> => api.post('/marketplace/executions/'+runId+'/feedback',{rating}).then(r=>r.data),
 }
 export const marketplaceApi = {
   catalog: (): Promise<CatalogAgent[]> => api.get('/marketplace/catalog').then(r => r.data),

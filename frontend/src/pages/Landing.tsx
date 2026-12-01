@@ -82,7 +82,7 @@ export default function Landing() {
     <div className="landing-container">
       <header className="landing-navbar">
         <Link to="/" className="landing-brand" aria-label="Promptly home"><span className="landing-brand-icon"><Sparkles size={22}/></span><span><b>PROMPTLY</b><small>AI AGENT MARKETPLACE</small></span></Link>
-        <nav aria-label="Main navigation" className="landing-nav"><Link to="/" aria-current="page">Home</Link><Link to="/agents">Agents</Link><a href="#pricing">Pricing</a><a href="#about">About</a></nav>
+        <nav aria-label="Main navigation" className="landing-nav"><Link to="/" aria-current="page">Home</Link><Link to="/agents">Agents</Link><a href="#pricing">Pricing</a><a href="#about">About</a><Link to="/learning">Learning Lab</Link></nav>
         <div className="landing-nav-actions">{token?<Link to="/profile" className="landing-btn landing-btn-light">Profile</Link>:<Link to="/login" className="landing-btn landing-btn-light">Log in</Link>}<Link to={token?'/marketplace':'/register'} className="landing-btn landing-btn-primary">{token?'Workspace':'Get started'} <ArrowRight size={15}/></Link></div>
       </header>
       <main>
@@ -104,6 +104,7 @@ export default function Landing() {
           <div className="landing-flow-preview" aria-label="Illustrative orchestrator workflow"><div className="landing-flow-top"><Sparkles size={16}/><strong>Orchestrator</strong><span><CheckCircle2 size={13}/> Plan</span><span><CheckCircle2 size={13}/> Compare</span><span><Play size={13}/> Run</span></div><p>Example: extract findings from a research paper.</p><div className="landing-flow-input"><Pencil size={15}/> Analyze my research paper and summarize the findings.</div><div className="landing-flow-nodes">{[{Icon:FileText,title:'Interpret request',sub:'Identify the task'},{Icon:Layers,title:'Recommend agents',sub:'Compare compatible tools'},{Icon:Play,title:'Choose & run',sub:'Review and approve'}].map(({Icon,title,sub})=><div key={title}><Icon size={19}/><span><b>{title}</b><small>{sub}</small></span></div>)}</div></div>
         </section>
       </main>
+      <section className="landing-orchestrator" style={{marginTop:16}}><div><div className="landing-eyebrow"><Sparkles size={15}/> ADAPTIVE AI</div><h2>Intelligence that learns.</h2><p>Explore our contextual bandit, compare it with static ranking, and run reproducible learning experiments without using credits or an AI API.</p></div><div className="landing-actions"><Link to="/learning" className="landing-btn landing-btn-primary"><Sparkles size={17}/> Open Learning Lab <ArrowRight size={15}/></Link></div></section>
       <footer className="landing-footer"><span>© PROMPTLY · AI agent marketplace</span><span>One request. The right agents.</span></footer>
     </div>
   </div>
