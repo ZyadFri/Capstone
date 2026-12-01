@@ -84,6 +84,18 @@ def discovery_payload(db, row):
             "groups": groups, "runs": [run_payload(run) for run in runs]}
 
 
+@router.get("/catalog")
+def public_catalog():
+    # Public marketing metadata only: never account trials or server/provider setup.
+    return [
+        {"id": a.id, "name": a.name, "description": a.description, "capabilities": a.capabilities,
+         "accepts": a.accepts, "produces": a.produces, "credit_cost": a.price_units / 10,
+         "quality_estimate": a.quality, "latency": f"~{a.latency_seconds} sec",
+         "accent": a.accent, "category": a.category}
+        for a in REGISTRY
+    ]
+
+
 @router.get("/agents")
 def list_agents(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     trials = used_trials(db, user.id)

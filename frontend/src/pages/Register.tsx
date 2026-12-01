@@ -1,9 +1,10 @@
 import { useState, FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight } from 'lucide-react'
 import { authApi } from '../services/api'
 import { authError } from '../services/authErrors'
 import { useAuthStore } from '../store/auth'
+import { authLink, returnPath } from '../services/returnPath'
 import AuthShell from '../components/AuthShell'
 
 export default function Register() {
@@ -16,6 +17,7 @@ export default function Register() {
   const [error, setError] = useState('')
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
+  const next = returnPath(useLocation().search)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -29,7 +31,7 @@ export default function Register() {
     try {
       const data = await authApi.register(email.trim(), fullName.trim(), password)
       setAuth(data.access_token, { id: data.user_id, email: data.email, full_name: data.full_name })
-      navigate('/marketplace', { replace: true })
+      navigate(next, { replace: true })
     } catch (err: unknown) {
       setError(authError(err, 'Registration failed'))
     } finally {
@@ -74,7 +76,7 @@ export default function Register() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold" style={{ color: 'var(--primary)' }}>
+          <Link to={authLink('/login', next)} className="font-semibold" style={{ color: 'var(--primary)' }}>
             Log in
           </Link>
         </>

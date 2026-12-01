@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { authApi } from './services/api'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
+import { authLink, returnPath } from './services/returnPath'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -10,11 +11,13 @@ import ProfilePage from './pages/ProfilePage'
 import Register from './pages/Register'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  return useAuthStore((state) => state.token) ? <>{children}</> : <Navigate to="/login" replace />
+  const location = useLocation()
+  return useAuthStore((state) => state.token) ? <>{children}</> : <Navigate to={authLink('/login', location.pathname + location.search)} replace />
 }
 
 export default function App() {
   const token = useAuthStore((state) => state.token)
+  const location = useLocation()
   const [verified, setVerified] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
@@ -49,9 +52,9 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={token ? <Navigate to="/marketplace" replace /> : <Landing />} />
-      <Route path="/login" element={token ? <Navigate to="/marketplace" replace /> : <Login />} />
-      <Route path="/register" element={token ? <Navigate to="/marketplace" replace /> : <Register />} />
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={token ? <Navigate to={returnPath(location.search)} replace /> : <Login />} />
+      <Route path="/register" element={token ? <Navigate to={returnPath(location.search)} replace /> : <Register />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/marketplace/review/:id" element={<ReviewRequest />} />

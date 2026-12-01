@@ -1,9 +1,10 @@
 import { useState, FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
 import { authApi } from '../services/api'
 import { authError } from '../services/authErrors'
 import { useAuthStore } from '../store/auth'
+import { authLink, returnPath } from '../services/returnPath'
 import AuthShell from '../components/AuthShell'
 
 export default function Login() {
@@ -14,6 +15,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
+  const next = returnPath(useLocation().search)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -23,7 +25,7 @@ export default function Login() {
     try {
       const data = await authApi.login(email.trim(), password)
       setAuth(data.access_token, { id: data.user_id, email: data.email, full_name: data.full_name })
-      navigate('/marketplace', { replace: true })
+      navigate(next, { replace: true })
     } catch (err: unknown) {
       setError(authError(err, 'Login failed'))
     } finally {
@@ -38,7 +40,7 @@ export default function Login() {
       footer={
         <>
           No account?{' '}
-          <Link to="/register" className="font-semibold" style={{ color: 'var(--primary)' }}>
+          <Link to={authLink('/register', next)} className="font-semibold" style={{ color: 'var(--primary)' }}>
             Create one
           </Link>
         </>

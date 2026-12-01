@@ -1,38 +1,110 @@
-import { ArrowUpRight, Bot, Check, Database, FileText, Languages, LineChart, Network, ShieldCheck, Sparkles, Zap } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Check, CheckCircle2, Code2, Database, Eye, FileText, Layers, Pencil, Play, Search, ShieldCheck, Sparkles, Star, Wallet, Zap } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { marketplaceApi, type CatalogAgent } from '../services/api'
+import { agentPhoto } from '../services/agentPhotos'
+import { useAuthStore } from '../store/auth'
+import './Landing.css'
 
-const agents = [
-  { Icon: FileText, name: 'Paper to Dataset', body: 'Turn scientific PDFs from any discipline into structured, traceable data.', color: '#6842b8', bg: '#f1ecff' },
-  { Icon: Sparkles, name: 'Signal Summary', body: 'Compress long material into evidence-grounded briefs and key findings.', color: '#8b1730', bg: '#f9e9ed' },
-  { Icon: Languages, name: 'Polyglot', body: 'Fluent AI translation into French, Spanish or Arabic.', color: '#2764a5', bg: '#eaf3ff' },
-  { Icon: LineChart, name: 'Data Scout', body: 'Profile CSV files, surface quality issues, and find useful relationships.', color: '#17724b', bg: '#e8f6ef' },
-]
-
-export default function Landing() {
-  return (
-    <div className="min-h-screen overflow-hidden bg-[#fff8f9] text-[#241b1f]">
-      <nav className="mx-auto flex h-20 max-w-[1240px] items-center px-5 lg:px-8">
-        <Link to="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[#8B1730] text-white"><Sparkles size={18} /></span><span className="font-display text-[17px] font-semibold tracking-[.08em] text-[#7A1B2E]">PROMPTLY</span></Link>
-        <div className="ml-auto flex items-center gap-3"><Link to="/login" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#5c4b52]">Log in</Link><Link to="/register" className="rounded-xl bg-[#8B1730] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_24px_-16px_rgba(122,27,46,.9)]">Start building</Link></div>
-      </nav>
-      <main>
-        <section className="relative mx-auto max-w-[1240px] px-5 pb-24 pt-16 lg:px-8 lg:pt-24">
-          <div className="pointer-events-none absolute left-[15%] top-5 h-80 w-80 rounded-full bg-[#eed6dd] opacity-50 blur-[100px]" />
-          <div className="relative grid items-center gap-14 lg:grid-cols-[1fr_.92fr]">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e8d3d9] bg-white/70 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-[#8B1730]"><Zap size={12} fill="currentColor" /> Agent discovery, made transparent</div>
-              <h1 className="mt-7 max-w-[720px] font-display text-[clamp(3.4rem,6.7vw,6.4rem)] font-medium leading-[.91] tracking-[-.045em]">Ask once.<br /><span className="italic text-[#8B1730]">Promptly</span> finds the right agents.</h1>
-              <p className="mt-7 max-w-xl text-[17px] leading-8 text-[#6b5e63]">Describe your goal, choose your price and quality preferences, and compare specialized agents. Try an agent for free or pay with virtual credits only when you decide to run it.</p>
-              <div className="mt-8 flex flex-wrap gap-3"><Link to="/register" className="flex items-center gap-2 rounded-xl bg-[#8B1730] px-6 py-3.5 text-sm font-bold text-white">Find your first agent <ArrowUpRight size={15} /></Link><a href="#agents" className="rounded-xl border border-[#dfd0d4] bg-white px-6 py-3.5 text-sm font-semibold text-[#4f4146]">Explore agents</a></div>
-              <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[12px] text-[#7e7075]">{['Free discovery', 'One free trial per agent', '200 starter credits'].map((item) => <span key={item} className="flex items-center gap-2"><Check size={13} className="text-[#1d8a5b]" /> {item}</span>)}</div>
-            </div>
-            <div className="relative"><div className="absolute -inset-8 rounded-full bg-[#8B1730]/10 blur-3xl" /><div className="relative overflow-hidden rounded-[28px] border border-white/80 bg-white/90 p-5 shadow-[0_35px_90px_-45px_rgba(78,15,28,.55)] backdrop-blur"><div className="flex items-center justify-between border-b border-[#f0e7e9] pb-4"><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#a36a79]">Example recommendation</p><p className="mt-1 text-[13px] font-semibold">Summarize a long document</p></div><span className="rounded-full bg-[#fff3dc] px-2.5 py-1 text-[9px] font-bold text-[#8c5b08]">Request confirmed</span></div><div className="mt-5 space-y-3">{[['Signal Summary', 'Text', 'Detailed summary', '#8b1730'], ['Compact Summary', 'Text', 'Concise summary', '#6842b8']].map(([name, input, output, color], index) => <div key={name} className="flex items-center gap-3 rounded-2xl border border-[#eee5e8] bg-[#fffefe] p-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl text-[11px] font-bold text-white" style={{ background: color }}>{index + 1}</span><div className="min-w-0 flex-1"><p className="text-[12px] font-bold">{name}</p><p className="mt-1 text-[10px] text-slate-400">{input} · {output}</p></div><span className="text-[10px] font-semibold text-[#78676d]">{[1.8, 1.1][index]} cr</span></div>)}</div><div className="mt-5 flex items-center justify-between rounded-2xl bg-[linear-gradient(100deg,#fff6f8,#f9e9ed)] p-4"><div><p className="text-[10px] text-[#8a6a73]">Your wallet</p><p className="mt-0.5 text-lg font-bold">200 credits</p></div><span className="rounded-xl bg-[#8B1730] px-4 py-2.5 text-[11px] font-bold text-white">Choose an agent</span></div></div></div>
+const featuredIds = ['paper-dataset', 'data-scout', 'uiux-feedback', 'deep-research']
+const examples: Record<string, string> = {
+  'paper-dataset': 'Extract the text and metadata from my scientific PDF.',
+  'data-scout': 'Analyze my CSV dataset for statistics and correlations.',
+  'uiux-feedback': 'Review my uploaded interface screenshot for usability and accessibility.',
+  'deep-research': 'Perform deep research on small language models and produce a cited report.',
+}
+const categoryIcons: Record<string, typeof FileText> = {documents: FileText, data: Database, vision: Eye, research: Sparkles, code: Code2}
+function agentLink(agent: CatalogAgent) {
+  return '/marketplace?request=' + encodeURIComponent(examples[agent.id] || agent.description) + '&agent=' + encodeURIComponent(agent.id)
+}
+function Photo({agent}: {agent: CatalogAgent}) {
+  return <img src={agentPhoto(agent.id).url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => {e.currentTarget.style.visibility = 'hidden'}}/>
+}
+function Ribbon() {
+  return <div className="landing-ribbon" aria-hidden="true">
+    <svg viewBox="0 0 1500 400" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="home-ribbon" x1="0" y1=".8" x2="1" y2=".2"><stop stopColor="#f5dce5" stopOpacity=".2"/><stop offset=".5" stopColor="#d46d98" stopOpacity=".5"/><stop offset="1" stopColor="#a33460" stopOpacity=".32"/></linearGradient>
+        <linearGradient id="home-thread"><stop stopColor="#fff" stopOpacity=".2"/><stop offset=".55" stopColor="#fff" stopOpacity=".6"/><stop offset="1" stopColor="#fff" stopOpacity=".2"/></linearGradient>
+      </defs>
+      <path d="M-80 150 C220 90 260 390 560 275 S930 90 1120 130 S1350 -10 1580 -5 L1580 95 C1340 50 1330 240 1100 210 S810 180 570 345 S200 190 -80 240Z" fill="url(#home-ribbon)"/>
+      {Array.from({length:45},(_,i)=><path key={i} d={`M-80 ${150+i*2} C220 ${90+i*2} 260 ${390-i*.7} 560 ${275+i*1.55} S930 ${90+i*1.9} 1120 ${130+i*1.8} S1350 ${-10+i*2} 1580 ${-5+i*2.3}`} stroke="url(#home-thread)" strokeWidth=".65" fill="none"/>)}
+    </svg>
+  </div>
+}
+function Laptop({agents, total}: {agents: CatalogAgent[]; total: number}) {
+  return <div className="landing-laptop" aria-label="Illustrative preview of the agent registry">
+    <div className="landing-device-screen">
+      <div className="landing-device-ui">
+        <div className="landing-device-top"><Sparkles size={13}/><b>PROMPTLY</b><span>AI AGENT MARKETPLACE</span></div>
+        <div className="landing-device-content">
+          <div className="landing-device-sidebar"><small>WORKSPACE</small><span><Sparkles size={10}/> Orchestrator</span><b><Layers size={10}/> Agent registry</b><span>Profile</span></div>
+          <div className="landing-device-main">
+            <div className="landing-device-heading"><div><small>AI AGENT MARKETPLACE</small><strong>Agent registry</strong><span>Discover the right agent for your task.</span></div><div className="landing-device-count"><Layers size={15}/><b>{total || '—'}</b><small>Agents</small></div></div>
+            <div className="landing-device-search"><Search size={11}/> Search agents by name or capability <span>All</span><span>Data</span><span>Code</span></div>
+            <div className="landing-device-cards">{agents.slice(0,3).map(agent=><div key={agent.id} className="landing-device-card"><Photo agent={agent}/><b>{agent.name}</b><small>{agent.credit_cost.toFixed(2)} credits</small></div>)}</div>
           </div>
-        </section>
-        <section id="agents" className="border-y border-[#eee2e5] bg-white py-24"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><div className="max-w-2xl"><p className="text-[11px] font-bold uppercase tracking-[.13em] text-[#8B1730]">Shared registry</p><h2 className="mt-3 font-display text-4xl font-medium tracking-tight">Specialists, not a monolith.</h2><p className="mt-4 text-[15px] leading-7 text-slate-600">Every agent declares what it accepts, what it produces, and what it costs. PROMPTLY recommends compatible agents within your budget.</p></div><div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">{agents.map(({ Icon, name, body, color, bg }) => <article key={name} className="rounded-[22px] border border-[#ece4e6] bg-[#fffefe] p-5 transition hover:-translate-y-1 hover:shadow-[0_20px_45px_-32px_rgba(75,24,41,.5)]"><span className="flex h-11 w-11 items-center justify-center rounded-[14px]" style={{ color, background: bg }}><Icon size={19} /></span><h3 className="mt-5 text-[15px] font-bold">{name}</h3><p className="mt-2 text-[12px] leading-5 text-slate-500">{body}</p></article>)}</div></div></section>
-        <section className="mx-auto grid max-w-[1240px] gap-12 px-5 py-24 lg:grid-cols-2 lg:px-8"><div><p className="text-[11px] font-bold uppercase tracking-[.13em] text-[#8B1730]">Built for trust</p><h2 className="mt-3 font-display text-4xl font-medium tracking-tight">You stay in control.</h2><p className="mt-5 max-w-lg text-[15px] leading-7 text-slate-600">Review the interpretation, compare prices and capabilities, and choose whether to try or purchase an individual agent run. Discovery never executes agents.</p></div><div className="grid gap-3">{[[Network, 'Preference-aware ranking', 'Compare agents using your price, quality and speed priorities.'], [Database, 'Reusable results', 'Download an agent output or manually reuse it for a related task.'], [ShieldCheck, 'Explicit approval', 'Only the selected agent runs, after you authorize a free trial or paid execution.']].map(([Icon, title, body]) => { const FeatureIcon = Icon as typeof Bot; return <div key={String(title)} className="flex gap-4 rounded-2xl border border-[#ece3e5] bg-white p-5"><FeatureIcon size={19} className="mt-0.5 shrink-0 text-[#8B1730]" /><div><h3 className="text-sm font-bold">{String(title)}</h3><p className="mt-1 text-[12px] leading-5 text-slate-500">{String(body)}</p></div></div> })}</div></section>
-      </main>
-      <footer className="border-t border-[#eadfe2] bg-white"><div className="mx-auto flex max-w-[1240px] items-center justify-between px-5 py-8 text-[11px] text-slate-400 lg:px-8"><span className="font-display font-semibold tracking-[.08em] text-[#8B1730]">PROMPTLY</span><span>One request. The right agents.</span></div></footer>
+        </div>
+      </div>
     </div>
-  )
+    <div className="landing-device-base"><span/></div>
+    <div className="landing-device-shadow"/>
+  </div>
+}
+function FeaturedCard({agent}: {agent: CatalogAgent}) {
+  const Icon = categoryIcons[agent.category || 'documents'] || Layers
+  return <article className="landing-agent-card" data-testid="landing-agent">
+    <div className="landing-agent-photo"><Photo agent={agent}/><span><Icon size={13}/>{agent.category || 'documents'}</span><a href={agentPhoto(agent.id).source} target="_blank" rel="noreferrer" aria-label={'Photo source for '+agent.name}>Pexels</a></div>
+    <div className="landing-agent-body"><div className="landing-agent-head"><h3>{agent.name}</h3><div><strong>{agent.credit_cost.toFixed(2)}</strong><small>credits / run</small></div></div>
+      <p>{agent.description}</p><div className="landing-tags">{agent.capabilities.slice(0,1).map(c=><span key={c}>{c.replace(/_/g,' ')}</span>)}{agent.accepts.slice(0,1).map(c=><span key={c}>{c.toUpperCase()} input</span>)}</div>
+      <div className="landing-agent-bottom"><span title="Estimated quality"><Star size={15}/><span><small>Est. quality</small><b>{Math.round(agent.quality_estimate*100)}/100</b></span></span><span title="Estimated latency"><Zap size={15}/><span><small>Est. speed</small><b>{agent.latency}</b></span></span><Link to={agentLink(agent)} className="landing-btn landing-btn-primary landing-btn-small">Use agent <ArrowRight size={13}/></Link></div>
+    </div>
+  </article>
+}
+const steps = [
+  {Icon:Pencil, title:'Describe your task', body:'Tell us what you want to achieve in natural language.'},
+  {Icon:Layers, title:'Review recommendations', body:'Compare compatible agents by quality, speed and price.'},
+  {Icon:Play, title:'Choose and run agents', body:'Select a free trial or a paid run, then view your results.'},
+]
+export default function Landing() {
+  const token = useAuthStore(s=>s.token)
+  const [agents, setAgents] = useState<CatalogAgent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  useEffect(()=>{
+    let active=true
+    marketplaceApi.catalog().then(data=>{if(active)setAgents(data)}).catch(()=>{if(active)setFailed(true)}).finally(()=>{if(active)setLoading(false)})
+    return ()=>{active=false}
+  },[])
+  const featured=featuredIds.map(id=>agents.find(a=>a.id===id)).filter((a):a is CatalogAgent=>Boolean(a))
+  const categoryCount=new Set(agents.map(a=>a.category || 'documents')).size
+  return <div className="landing-page">
+    <div className="landing-container">
+      <header className="landing-navbar">
+        <Link to="/" className="landing-brand" aria-label="Promptly home"><span className="landing-brand-icon"><Sparkles size={22}/></span><span><b>PROMPTLY</b><small>AI AGENT MARKETPLACE</small></span></Link>
+        <nav aria-label="Main navigation" className="landing-nav"><Link to="/" aria-current="page">Home</Link><Link to="/agents">Agents</Link><a href="#pricing">Pricing</a><a href="#about">About</a></nav>
+        <div className="landing-nav-actions">{token?<Link to="/profile" className="landing-btn landing-btn-light">Profile</Link>:<Link to="/login" className="landing-btn landing-btn-light">Log in</Link>}<Link to={token?'/marketplace':'/register'} className="landing-btn landing-btn-primary">{token?'Workspace':'Get started'} <ArrowRight size={15}/></Link></div>
+      </header>
+      <main>
+        <section className="landing-hero" aria-labelledby="home-title">
+          <Ribbon/>
+          <div className="landing-hero-copy"><div className="landing-eyebrow"><Sparkles size={16}/> AI AGENT MARKETPLACE</div><h1 id="home-title">Your marketplace<br/>for AI agents</h1><p>Discover agents, compare quality and price, and launch the orchestrator to find the right agent for your goal.</p><div className="landing-actions"><Link to="/agents" className="landing-btn landing-btn-light"><Layers size={20}/> Explore agents</Link><Link to="/marketplace" className="landing-btn landing-btn-primary"><Play size={17}/> Launch Orchestrator <ArrowRight size={17}/></Link></div></div>
+          <Laptop agents={featured} total={agents.length}/>
+        </section>
+        <section id="pricing" className="landing-stats" aria-label="Marketplace at a glance">
+          {[{Icon:Layers,value:loading?'—':failed?'—':agents.length,label:'Registered agents'},{Icon:Zap,value:loading||failed?'—':categoryCount,label:'Agent categories'},{Icon:Wallet,value:'200',label:'Starter virtual credits'},{Icon:ShieldCheck,value:'1',label:'Free trial per agent'}].map(({Icon,value,label})=><div className="landing-stat" key={label}><span><Icon size={25}/></span><div><strong>{value}</strong><small>{label}</small></div></div>)}
+        </section>
+        <section className="landing-featured" aria-labelledby="featured-title">
+          <div className="landing-section-head"><div><h2 id="featured-title"><Sparkles size={20}/> Featured agents</h2><p>Specialized agents for your most common tasks.</p></div><Link to="/agents" className="landing-btn landing-btn-light landing-btn-small">View all agents <ArrowRight size={14}/></Link></div>
+          {loading?<p className="landing-catalog-message" role="status">Loading agent catalog…</p>:failed?<p className="landing-catalog-message" role="status">The catalog is unavailable right now. You can still open the agent registry or workspace.</p>:<div className="landing-agent-grid">{featured.map(agent=><FeaturedCard key={agent.id} agent={agent}/>)}</div>}
+        </section>
+        <section id="about" className="landing-how"><div><h2>How it works</h2><p>Go from a goal to results in three simple steps.</p></div><div className="landing-steps">{steps.map(({Icon,title,body},i)=><div className="landing-step" key={title}><span><Icon size={24}/></span><div><h3>{i+1}. {title}</h3><p>{body}</p></div></div>)}</div></section>
+        <section className="landing-orchestrator">
+          <div><div className="landing-eyebrow"><Sparkles size={15}/> THE ORCHESTRATOR</div><h2>Meet the Orchestrator</h2><p>Describe your goal and let Promptly identify suitable agents. Review the plan, compare the options, and run the agent you choose.</p><div className="landing-actions"><Link to="/marketplace" className="landing-btn landing-btn-primary"><Play size={15}/> Launch Orchestrator <ArrowRight size={15}/></Link></div><div className="landing-benefits">{['Agent discovery','Agent comparison','Explicit approval'].map(s=><span key={s}><Check size={14}/>{s}</span>)}</div></div>
+          <div className="landing-flow-preview" aria-label="Illustrative orchestrator workflow"><div className="landing-flow-top"><Sparkles size={16}/><strong>Orchestrator</strong><span><CheckCircle2 size={13}/> Plan</span><span><CheckCircle2 size={13}/> Compare</span><span><Play size={13}/> Run</span></div><p>Example: extract findings from a research paper.</p><div className="landing-flow-input"><Pencil size={15}/> Analyze my research paper and summarize the findings.</div><div className="landing-flow-nodes">{[{Icon:FileText,title:'Interpret request',sub:'Identify the task'},{Icon:Layers,title:'Recommend agents',sub:'Compare compatible tools'},{Icon:Play,title:'Choose & run',sub:'Review and approve'}].map(({Icon,title,sub})=><div key={title}><Icon size={19}/><span><b>{title}</b><small>{sub}</small></span></div>)}</div></div>
+        </section>
+      </main>
+      <footer className="landing-footer"><span>© PROMPTLY · AI agent marketplace</span><span>One request. The right agents.</span></footer>
+    </div>
+  </div>
 }

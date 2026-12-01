@@ -44,6 +44,7 @@ export interface MarketplaceAgent {
   provider_status?: Array<{provider:string;configured:boolean;required:boolean;status:string}>
   input_schema?: Record<string,any>; output_schema?: Record<string,any>
 }
+export type CatalogAgent = Pick<MarketplaceAgent, 'id' | 'name' | 'description' | 'capabilities' | 'accepts' | 'produces' | 'credit_cost' | 'quality_estimate' | 'latency' | 'accent' | 'category'>
 export interface DiscoveryTask {
   id: string; capability: string; label: string; objective?: string; source_text?: string | null; input_type: InputFormat; depends_on: string | null
 }
@@ -58,6 +59,7 @@ export interface Discovery {
   runs: AgentRun[]
 }
 export const marketplaceApi = {
+  catalog: (): Promise<CatalogAgent[]> => api.get('/marketplace/catalog').then(r => r.data),
   agents: (): Promise<MarketplaceAgent[]> => api.get('/marketplace/agents').then(r => r.data),
   wallet: (): Promise<{balance: number; initial_balance: number}> => api.get('/marketplace/wallet').then(r => r.data),
   discover: (request: string, preferences: Preferences): Promise<Discovery> => api.post('/marketplace/discoveries', {request, preferences}).then(r => r.data),

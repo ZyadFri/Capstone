@@ -158,3 +158,15 @@ def test_translation_request_to_result(client, auth_headers, monkeypatch):
     failed = client.post(endpoint + "/execute", headers=auth_headers, data={"task_id": "task-1", "agent_id": "polyglot", "mode": "paid", "request_key": str(uuid4())})
     assert failed.status_code == 503
     assert client.get(base + "/wallet", headers=auth_headers).json()["balance"] == 200
+
+
+def test_public_catalog_exposes_only_marketing_metadata(client):
+    response = client.get("/api/marketplace/catalog")
+    assert response.status_code == 200
+    from app.services.agent_orchestrator import REGISTRY
+    agents = response.json()
+    assert len(agents) == len(REGISTRY)
+    assert len({a["id"] for a in agents}) == len(agents)
+    assert all(set(a) == {"id", "name", "description", "capabilities", "accepts", "produces", "credit_cost", "quality_estimate", "latency", "accent", "category"} for a in agents)
+    assert client.get("/api/marketplace/agents").status_code in (401, 403)
+    assert client.get("/api/marketplace/wallet").status_code in (401, 403)

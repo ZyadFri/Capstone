@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router-dom'
-import { Bot, Boxes, CircleHelp, Sparkles, UserRound } from 'lucide-react'
+import { Bot, Boxes, CircleHelp, Home, Sparkles, UserRound } from 'lucide-react'
 import clsx from 'clsx'
 
 const links = [
+  { to: '/', label: 'Home', Icon: Home, end: true },
   { to: '/marketplace', label: 'Orchestrator', Icon: Sparkles, end: false },
   { to: '/agents', label: 'Agent registry', Icon: Boxes, end: false },
   { to: '/profile', label: 'Profile', Icon: UserRound, end: true },
