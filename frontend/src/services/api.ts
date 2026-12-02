@@ -63,12 +63,13 @@ export interface DiscoveryTask {
 }
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
+  guided_plan?: boolean
   studio_kind?: 'workflow' | 'arena' | null
   learning?: {elapsed_ms:number; rating:number|null; reward:number|null; decision?:LearningDecision|null} | null
   charged_credits: number; result: Record<string, any>; created_at: string
 }
 export interface Discovery {
-  id: string; request: string; preferences: Preferences; confirmed: boolean
+  id: string; request: string; preferences: Preferences; confirmed: boolean; guided_plan?: boolean
   interpretation: { status?: 'ready' | 'clarification' | 'unsupported'; summary?: string; question?: string | null; tasks: DiscoveryTask[]; language: string | null; assumptions: string[]; method: string }
   groups: Array<{ task: DiscoveryTask; agents: MarketplaceAgent[] }>
   runs: AgentRun[]

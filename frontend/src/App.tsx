@@ -6,6 +6,7 @@ import { authLink, returnPath } from './services/returnPath'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
 import LearningLab from './pages/LearningLab'
+import GuidedWorkflow from './pages/GuidedWorkflow'
 import { WorkflowStudio, AgentArena, OptimizationLab } from './pages/Studio'
 import Login from './pages/Login'
 import Marketplace, { ReviewRequest, Recommendations, ExecuteAgent, ExecutionResult, AgentRegistry } from './pages/Marketplace'
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="/marketplace/recommendations/:id" element={<Recommendations />} />
         <Route path="/marketplace/run/:id/:taskId/:agentId" element={<ExecuteAgent />} />
         <Route path="/marketplace/results/:runId" element={<ExecutionResult />} />
+        <Route path="/marketplace/guided/:id" element={<GuidedWorkflow />} />
         <Route path="/agents" element={<AgentRegistry />} />
         <Route path="/learning" element={<LearningLab />} />
         <Route path="/workflow" element={<WorkflowStudio />} />

@@ -6,6 +6,7 @@ import { authError } from '../services/authErrors'
 import { useWallet, walletChanged } from '../store/wallet'
 import { agentPhoto } from '../services/agentPhotos'
 import { UtilityOptions, Artifacts, fileAccept, hints } from '../components/UtilityOptions'
+import { guidedApi, type GuidedChoice, type GuidedSummary } from '../services/guided'
 
 const defaults: Preferences = {input_type:'auto', max_credits:10, quality_weight:50, speed_weight:30,ranking_mode:'adaptive'}
 const panel = 'rounded-[22px] border border-[#e8dce0] bg-white p-5 shadow-[0_20px_55px_-42px_rgba(68,23,38,.62)] sm:p-7'
@@ -25,7 +26,7 @@ function Page({step, title, subtitle, children}: {step?: number; title: string; 
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{subtitle}</p>
     </header>
     {step !== undefined && <div className="grid grid-cols-4 gap-2" aria-label="Discovery progress">
-      {['Request','Review','Choose agent','Run'].map((name,i)=><div key={name} aria-current={i===step?'step':undefined} className={i===step?'rounded-xl border border-[#8b1730] bg-[#f9e9ed] p-3 text-[#8b1730]':'rounded-xl border border-[#e8dce0] bg-white p-3 text-slate-500'}><div className="flex items-center gap-2 text-xs font-bold"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f3e6e9] text-[#8b1730]">{i<step?<Check size={13}/>:i+1}</span><span className="break-words">{name}</span></div></div>)}
+      {['Request','Review','Choose agents','Run workflow'].map((name,i)=><div key={name} aria-current={i===step?'step':undefined} className={i===step?'rounded-xl border border-[#8b1730] bg-[#f9e9ed] p-3 text-[#8b1730]':'rounded-xl border border-[#e8dce0] bg-white p-3 text-slate-500'}><div className="flex items-center gap-2 text-xs font-bold"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f3e6e9] text-[#8b1730]">{i<step?<Check size={13}/>:i+1}</span><span className="break-words">{name}</span></div></div>)}
     </div>}
     {children}
   </div>
@@ -49,6 +50,8 @@ export default function Marketplace() {
   const editId=params.get('edit')
   const requestedAgent=params.get('agent')
   const [request,setRequest]=useState(params.get('request')||'')
+  const [saved,setSaved]=useState<GuidedSummary[]>([])
+  useEffect(()=>{guidedApi.list().then(setSaved).catch(()=>{})},[])
   const [preferences,setPreferences]=useState<Preferences>(defaults)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -56,6 +59,7 @@ export default function Marketplace() {
   const setPref=<K extends keyof Preferences>(key:K,value:Preferences[K])=>setPreferences(p=>({...p,[key]:value}))
   async function submit(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setError('');try{const d=await marketplaceApi.discover(request.trim(),preferences);navigate('/marketplace/review/'+d.id)}catch(e){setError(authError(e,'Could not interpret your request'))}finally{setBusy(false)}}
   return <Page step={0} title="One request. The right agents." subtitle="Tell us what you want to accomplish and how you value price, quality and speed. Promptly will understand your request first; nothing runs yet.">
+    {saved.length>0&&<section className={panel+' space-y-2'}><h2 className="font-semibold text-[#8b1730]">Your saved workflows</h2>{saved.slice(0,5).map(p=><Link key={p.id} to={'/marketplace/guided/'+p.id} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"><span className="min-w-0 truncate">{p.request}</span><span className="shrink-0 font-semibold text-[#8b1730]">{p.completed}/{p.total} · {p.completed===p.total?'View':'Resume'} <ArrowRight className="inline" size={14}/></span></Link>)}</section>}
     <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
       <section className={panel+' space-y-4'}>
         <h2 className="text-lg font-semibold text-[#281d21]">What do you want to achieve?</h2>
@@ -65,7 +69,7 @@ export default function Marketplace() {
         <div className="flex flex-wrap gap-2">{examples.map(example=><button type="button" key={example} onClick={()=>setRequest(example)} className="rounded-full border border-[#e8dce0] bg-[#fcfafb] px-3 py-2 text-xs text-slate-600 hover:border-[#a85970]">{example}</button>)}</div>
         <label className={label} htmlFor="source">Expected input</label>
         <select id="source" className={input} value={preferences.input_type} onChange={e=>setPref('input_type',e.target.value as Preferences['input_type'])}><option value="auto">Detect automatically</option><option value="text">Text</option><option value="pdf">PDF document</option><option value="csv">CSV dataset</option><option value="table">CSV, Excel or JSON</option><option value="image">Image</option><option value="audio">Audio recording</option><option value="zip">ZIP archive</option><option value="file">Any file</option></select>
-        <p className="text-xs text-slate-500">You provide the actual text or file only after choosing an agent.</p>
+        <p className="text-xs text-slate-500">Select every agent first, then provide the initial inputs once.</p>
       </section>
       <section className={panel+' space-y-6'}>
         <div><h2 className="text-lg font-semibold text-[#281d21]">Your preferences</h2><p className="mt-1 text-sm text-slate-500">Control how agents are ranked.</p></div>
@@ -113,20 +117,28 @@ function AgentCard({agent,rank,children}:{agent:MarketplaceAgent;rank?:number;ch
 }
 
 export function Recommendations(){
-  const {id}=useParams();const {data,error}=useDiscovery(id);const balance=useWallet()
-  return <Page step={2} title="Choose your agents" subtitle="Compare eligible agents by capability, estimated quality, cost and speed. You decide which agent to try or purchase; discovery never runs them.">
+  const {id}=useParams();const {data,error}=useDiscovery(id);const balance=useWallet();const navigate=useNavigate()
+  const [choices,setChoices]=useState<Record<string,GuidedChoice>>({}),[busy,setBusy]=useState(false),[submitError,setSubmitError]=useState('')
+  useEffect(()=>{setChoices({});setSubmitError('')},[id])
+  useEffect(()=>{if(data?.guided_plan)navigate('/marketplace/guided/'+data.id,{replace:true})},[data?.guided_plan,data?.id,navigate])
+  const selected=data?.groups.flatMap(g=>{const c=choices[g.task.id],a=g.agents.find(a=>a.id===c?.agent_id);return a&&c?[{choice:c,agent:a}]:[]})||[]
+  const total=selected.reduce((n,s)=>n+(s.choice.mode==='paid'?s.agent.credit_cost:0),0)
+  const listed=selected.reduce((n,s)=>n+s.agent.credit_cost,0)
+  const complete=!!data&&data.groups.length>0&&selected.length===data.groups.length
+  const legacy=!!data?.runs.length&&!data.guided_plan
+  function select(task:string,agent:MarketplaceAgent,mode:'trial'|'paid'){setChoices(prev=>({...prev,[task]:{task_id:task,agent_id:agent.id,mode}}));setSubmitError('')}
+  async function confirm(){if(!id||!complete||busy)return;setBusy(true);setSubmitError('');try{await guidedApi.create(id,selected.map(s=>s.choice));navigate('/marketplace/guided/'+id)}catch(e){setSubmitError(authError(e,'Could not confirm the workflow'))}finally{setBusy(false)}}
+  return <Page step={2} title="Choose your complete workflow" subtitle="Select exactly one agent and run mode for every task before providing inputs. Nothing executes until you explicitly approve each step.">
     <Back to={'/marketplace/review/'+id}>Review interpretation</Back>
-    {error?<ErrorNote message={error}/>:!data?<Loading/>:!data.confirmed?<Link className={button} to={'/marketplace/review/'+id}>Confirm your request first</Link>:<>
-      <div className={panel+' flex flex-wrap items-center justify-between gap-3'}><div><h2 className="font-semibold">Your virtual wallet</h2><p className="text-xs text-slate-500">One free trial per agent. Paid runs deduct the listed price.</p></div><div className="flex items-center gap-2 text-xl font-bold text-[#8b1730]"><WalletCards size={21}/>{balance===null?'—':credits(balance)} credits</div></div>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8cbd7] bg-[#fdf3f7] p-4"><div><p className="flex items-center gap-2 font-semibold text-[#8b1730]"><Brain size={20}/> {data.preferences.ranking_mode==='adaptive'?'Adaptive LinUCB selection':'Static preference ranking'}</p><p className="mt-1 text-xs text-slate-600">{data.preferences.ranking_mode==='adaptive'?(data.groups.some(g=>g.agents.some(a=>a.learning?.active))?'Learned reward estimates and exploration bonuses reorder eligible agents.':'Cold-start fallback: catalog ranking until an eligible agent has observations, or when there is only one compatible agent.'):'Ranks compatible agents using catalog quality, cost and speed estimates.'}</p></div><Link to="/learning" className={secondary}>Learning Lab <ArrowRight size={15}/></Link></div>
-      {data.groups.map(group=><section key={group.task.id} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-[#281d21]">{group.task.label}</h2><span className="text-xs text-slate-500">{group.agents.length} compatible agents</span></div>
-        {group.agents.length===0?<div className={panel}><p className="text-sm text-slate-600">No agents meet this task and price cap.</p><Link className="mt-2 inline-block text-sm font-semibold text-[#8b1730]" to={'/marketplace?edit='+data.id}>Adjust your preferences</Link></div>:<div className="grid gap-4 md:grid-cols-2">{group.agents.map((agent,i)=><AgentCard key={agent.id} agent={agent} rank={i}><div className="mt-auto flex flex-wrap gap-2">
-          {agent.trial_available?<Link className={secondary} to={'/marketplace/run/'+data.id+'/'+group.task.id+'/'+agent.id+'?mode=trial'}><FlaskConical size={15}/> Free trial</Link>:<button className={secondary} disabled>Trial used</button>}
-          <Link className={button} to={'/marketplace/run/'+data.id+'/'+group.task.id+'/'+agent.id+'?mode=paid'}>Purchase & run <ArrowRight size={15}/></Link>
-        </div></AgentCard>)}</div>}
+    {error?<ErrorNote message={error}/>:!data?<Loading/>:!data.confirmed?<Link className={button} to={'/marketplace/review/'+id}>Confirm your request first</Link>:data.guided_plan?<Loading/>:legacy?<section className={panel+' space-y-4'}><h2 className="font-semibold">Previous individual executions</h2><p className="text-sm text-slate-600">These runs predate guided workflows. Start a new request to select and chain every task.</p>{data.runs.map(r=><Link key={r.id} className={secondary} to={'/marketplace/results/'+r.id}>{r.agent_id} · {credits(r.charged_credits)} cr</Link>)}<Link className={button} to={'/marketplace?edit='+id}>Create a new guided request</Link></section>:<>
+      <section className={panel+' space-y-3'}><div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="text-xl font-semibold text-[#8b1730]">Workflow selection · {selected.length}/{data.groups.length}</h2><p className="text-sm text-slate-500">{data.preferences.ranking_mode==='adaptive'?'Adaptive LinUCB (static fallback until relevant evidence exists)':'Static preference ranking'}</p></div><Link to="/learning" className={secondary}>Learning Lab <ArrowRight size={15}/></Link></div><div className="h-2 rounded-full bg-[#f3e6e9]"><div className="h-2 rounded-full bg-[#8b1730]" style={{width:(selected.length/Math.max(1,data.groups.length)*100)+'%'}}/></div><div className="grid gap-3 sm:grid-cols-3">{[['Wallet',balance===null?'—':credits(balance)+' cr'],['Listed total',credits(listed)+' cr'],['Maximum charge',credits(total)+' cr']].map(([k,v])=><div key={k} className="rounded-xl bg-[#fcf8f9] p-3"><p className="text-xs text-slate-500">{k}</p><p className="text-xl font-bold text-[#8b1730]">{v}</p></div>)}</div></section>
+      {data.groups.map((group,i)=><section key={group.task.id} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-[#281d21]">Step {i+1} · {group.task.label}</h2><p className="text-xs text-slate-500">{group.task.depends_on?'Input: automatic output from '+group.task.depends_on:'Initial '+group.task.input_type+' input'}</p></div><span className="text-xs font-semibold text-[#8b1730]">{choices[group.task.id]?'Agent selected':group.agents.length+' compatible agents'}</span></div>
+        {!group.agents.length?<div className={panel}><p className="text-sm">No agents meet this task and price cap.</p><Link className={secondary} to={'/marketplace?edit='+data.id}>Adjust your preferences</Link></div>:<div className="grid gap-4 md:grid-cols-2">{group.agents.map((agent,rank)=>{const current=choices[group.task.id];const active=current?.agent_id===agent.id;const otherTrial=Object.values(choices).some(c=>c.task_id!==group.task.id&&c.agent_id===agent.id&&c.mode==='trial');return <div className={active?'rounded-[22px] ring-2 ring-[#8b1730]':''} key={agent.id}><AgentCard agent={agent} rank={rank}><div className="flex flex-wrap gap-2">
+          <button type="button" aria-label={'Select '+agent.name+' free trial for step '+(i+1)} aria-pressed={active&&current.mode==='trial'} className={active&&current.mode==='trial'?button:secondary} disabled={!agent.trial_available||otherTrial||agent.available===false||busy} onClick={()=>select(group.task.id,agent,'trial')}><FlaskConical size={15}/> {active&&current.mode==='trial'?'Selected trial':agent.trial_available&&!otherTrial?'Select free trial':'Trial unavailable'}</button>
+          <button type="button" aria-label={'Select '+agent.name+' paid for step '+(i+1)} aria-pressed={active&&current.mode==='paid'} className={active&&current.mode==='paid'?button:secondary} disabled={agent.available===false||busy} onClick={()=>select(group.task.id,agent,'paid')}>{active&&current.mode==='paid'?'Selected paid run':'Select paid run'} <ArrowRight size={15}/></button>
+        </div></AgentCard></div>})}</div>}
       </section>)}
-      <p className="text-xs text-slate-500">Quality and latency are illustrative registry estimates, not measured benchmarks. Preference scores compare compatible agents within each task.</p>
-      {data.runs.length>0&&<section className={panel+' space-y-3'}><h2 className="font-semibold">Completed runs for this request</h2>{data.runs.map(r=><Link key={r.id} to={'/marketplace/results/'+r.id} className="flex items-center justify-between rounded-xl border border-[#e8dce0] p-3 text-sm"><span>{human(r.agent_id.replace(/-/g,' '))} · {r.mode}</span><span className="text-[#8b1730]">{credits(r.charged_credits)} cr <ArrowRight className="inline" size={14}/></span></Link>)}</section>}
+      <section className={panel+' sticky bottom-2 z-10 space-y-3'}><h2 className="font-semibold">Confirm your selected agents</h2><div className="flex flex-wrap gap-2">{data.groups.map((g,i)=><span key={g.task.id} className="rounded-lg bg-[#fcf0f4] px-3 py-2 text-xs">Step {i+1}: {selected.find(s=>s.choice.task_id===g.task.id)?.agent.name||'Not selected'}</span>)}</div><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm">Maximum charge: <strong className="text-[#8b1730]">{credits(total)} credits</strong></p><button className={button} disabled={!complete||busy||(balance!==null&&total>balance)} onClick={confirm}>{busy?'Saving…':'Confirm all agents & provide inputs'} <ArrowRight size={16}/></button></div><ErrorNote message={submitError}/><p className="text-xs text-slate-500">One free trial per agent. Only successful paid steps are charged; no agent runs when you confirm selections.</p></section>
     </>}
   </Page>
 }
@@ -134,6 +146,7 @@ export function Recommendations(){
 export function ExecuteAgent(){
   const {id,taskId,agentId}=useParams();const [params]=useSearchParams();const mode=params.get('mode')==='trial'?'trial':'paid'
   const {data,error}=useDiscovery(id);const navigate=useNavigate();const balance=useWallet()
+  useEffect(()=>{if(data&&(data.guided_plan||data.groups.length>1))navigate('/marketplace/'+(data.guided_plan?'guided/':'recommendations/')+data.id,{replace:true})},[data,navigate])
   const group=data?.groups.find(g=>g.task.id===taskId);const agent=group?.agents.find(a=>a.id===agentId)
   const [options,setOptions]=useState<Record<string,string>>({});const [source,setSource]=useState('');const [text,setText]=useState('');const [file,setFile]=useState<File|null>(null);const [language,setLanguage]=useState('French');const [busy,setBusy]=useState(false);const [runError,setRunError]=useState('')
   const requestKey=useRef(crypto.randomUUID())
@@ -169,14 +182,14 @@ export function ExecutionResult(){
   const mainText=output?.translation||output?.summary||output?.abstract||output?.text
   return <Page step={3} title="Your agent result" subtitle="This is the result produced by your chosen agent. You can download it or return to the other recommended agents.">
     {error?<ErrorNote message={error}/>:!run||!output?<Loading/>:<>
-      <Back to={run.studio_kind?'/'+(run.studio_kind==='arena'?'arena':'workflow')+'?plan='+run.discovery_id:'/marketplace/recommendations/'+run.discovery_id}>{run.studio_kind?'Back to studio plan':'Back to recommendations'}</Back>
+      <Back to={run.guided_plan?'/marketplace/guided/'+run.discovery_id:run.studio_kind?'/'+(run.studio_kind==='arena'?'arena':'workflow')+'?plan='+run.discovery_id:'/marketplace/recommendations/'+run.discovery_id}>{run.guided_plan?'Back to guided workflow':run.studio_kind?'Back to studio plan':'Back to recommendations'}</Back>
       <section className={panel+' space-y-5'}><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={18}/> Completed · {run.mode==='trial'?'Free trial':'Paid run'}</p><h2 className="mt-2 text-xl font-semibold">{human(run.agent_id.replace(/-/g,' '))}</h2></div><div className="rounded-xl bg-[#fcf8f9] p-3 text-sm">Charged: <strong>{credits(run.charged_credits)} credits</strong></div></div>
       {mainText&&<div className="whitespace-pre-wrap break-words rounded-xl border border-[#e8dce0] p-4 text-sm leading-7 text-slate-700">{String(mainText)}</div>}
       {Array.isArray(output.key_findings)&&<div><h3 className="font-semibold">Key findings</h3><ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-slate-600">{output.key_findings.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul></div>}
       <Artifacts files={output.files}/>
       <details open={!mainText&&!output.files?.length}><summary className="cursor-pointer text-sm font-semibold text-[#8b1730]">Structured output</summary><pre className="mt-3 max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-4 text-xs">{JSON.stringify(output,(key,value)=>key==="base64"?"[file content]":value,2)}</pre></details>
       {run.learning&&<div className="rounded-xl border border-[#e8cbd7] bg-[#fdf3f7] p-4"><h3 className="flex items-center gap-2 font-semibold text-[#8b1730]"><Brain size={19}/> Help the orchestrator learn</h3><p className="mt-2 text-sm text-slate-600">Actual agent execution time: {(run.learning.elapsed_ms/1000).toFixed(2)} seconds. Speed and reliability already contribute to learning. Your rating adds the quality signal.</p>{run.learning.rating!==null?<p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={18}/> Feedback recorded: {run.learning.rating}/5 · Reward {run.learning.reward?.toFixed(3)}</p>:<><div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Rate result quality">{[1,2,3,4,5].map(n=><button key={n} type="button" aria-label={'Rate '+n+' out of 5'} aria-pressed={rating===n} onClick={()=>setRating(n)} className="rounded-lg border bg-white p-2 text-[#8b1730]"><Star size={22} fill={n<=rating?'#8b1730':'none'}/></button>)}<span className="text-xs text-slate-600">{rating?rating+'/5':'Choose a rating'}</span></div><button type="button" disabled={!rating||saving} onClick={saveFeedback} className={button+' mt-3'}>{saving?'Saving…':'Submit learning feedback'}</button></>}<ErrorNote message={feedbackError}/><Link className="mt-3 block text-xs font-semibold text-[#8b1730]" to="/learning">View learning analytics <ArrowRight className="inline" size={13}/></Link></div>}
-      <div className="flex flex-wrap gap-3"><button className={secondary} onClick={download}><FileText size={16}/> Download JSON</button><Link className={button} to={run.studio_kind?'/'+(run.studio_kind==='arena'?'arena':'workflow')+'?plan='+run.discovery_id:'/marketplace/recommendations/'+run.discovery_id}>{run.studio_kind?'Back to studio plan':'Choose another agent'} <ArrowRight size={16}/></Link></div></section>
+      <div className="flex flex-wrap gap-3"><button className={secondary} onClick={download}><FileText size={16}/> Download JSON</button><Link className={button} to={run.studio_kind?'/'+(run.studio_kind==='arena'?'arena':'workflow')+'?plan='+run.discovery_id:'/marketplace/recommendations/'+run.discovery_id}>{run.guided_plan?'Back to guided workflow':run.studio_kind?'Back to studio plan':'Choose another agent'} <ArrowRight size={16}/></Link></div></section>
     </>}
   </Page>
 }
