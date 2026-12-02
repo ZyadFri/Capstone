@@ -1,0 +1,91 @@
+import io
+import json
+from uuid import uuid4
+import base64
+import fitz
+from app.services import llm_interpreter as llm
+
+
+def fixture_interpret(request,input_type):
+    return llm.Interpretation(status="ready",summary=request,question=None,language=None,assumptions=[],
+        tasks=[llm.Task(capability=c,objective=c,source_text=None,depends_on=d)
+               for c,d in [("extract_pdf",None),("summarize",0),("make_document",1)]])
+
+
+def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
+    monkeypatch.setattr(llm,"_request_model",fixture_interpret)
+    root="/api/marketplace"
+    d=client.post(root+"/discoveries",headers=auth_headers,json={"request":"Extract my PDF, summarize it and create a PDF report","preferences":{"input_type":"pdf"}})
+    assert d.status_code==201,d.text
+    did=d.json()["id"];path=root+"/discoveries/"+did
+    assert client.post(path+"/confirm",headers=auth_headers).status_code==200
+    choices=[{"task_id":"task-1","agent_id":"paper-dataset","mode":"trial"},
+             {"task_id":"task-2","agent_id":"signal-summary","mode":"paid"},
+             {"task_id":"task-3","agent_id":"doc-forge","mode":"paid"}]
+    def post(s,body=None):return client.post(path+"/guided"+s,headers=auth_headers,json=body)
+    def run(n):return post("/steps/task-"+str(n)+"/run")
+    def balance():return client.get(root+"/wallet",headers=auth_headers).json()["balance"]
+    assert post("",{"selections":choices[:1]}).status_code==422
+    direct={"task_id":"task-2","agent_id":"signal-summary","mode":"paid","request_key":str(uuid4()),"text":"bypass"}
+    assert client.post(path+"/execute",headers=auth_headers,data=direct).status_code==409
+    r=post("",{"selections":choices});assert r.status_code==200,r.text
+    assert r.json()["total_credits"]==3.6 and r.json()["listed_credits"]==6.8
+    assert balance()==200
+    assert run(1).status_code==409
+    doc=fitz.open();page=doc.new_page()
+    source="Unique ALPHA research: the experiment measured water usage. Water usage fell by 25 percent. The control group had no change."
+    page.insert_text((72,72),source,fontsize=10);pdf=doc.tobytes();doc.close()
+    configs=[{"task_id":"task-1","file_index":0},{"task_id":"task-2"},{"task_id":"task-3","options":{"format":"PDF","title":"Research report"}}]
+    response=client.post(path+"/guided/inputs",headers=auth_headers,data={"config":json.dumps(configs)},files=[("files",("research.pdf",pdf,"application/pdf"))])
+    assert response.status_code==200,response.text
+    assert balance()==200
+    assert run(2).status_code==409
+    r=run(1);assert r.status_code==200,r.text
+    p=r.json();assert p["next_task_id"]=="task-2"
+    extracted=p["steps"][0]["run"]["result"]["text"]
+    assert "Unique ALPHA" in extracted and p["steps"][1]["run"] is None and balance()==200
+    assert run(1).json()["steps"][0]["run"]["id"]==p["steps"][0]["run"]["id"]
+    assert run(3).status_code==409
+    p=client.get(path+"/guided",headers=auth_headers).json();assert p["next_task_id"]=="task-2"
+    r=run(2);assert r.status_code==200,r.text
+    p=r.json();summary=p["steps"][1]["run"]["result"]["summary"]
+    assert p["steps"][1]["run"]["result"]["source_characters"]==len(extracted)
+    assert "Water usage" in summary and p["steps"][2]["run"] is None and balance()==198.2
+    r=run(3);assert r.status_code==200,r.text
+    p=r.json();assert p["next_task_id"] is None and p["charged_credits"]==3.6
+    artifact=p["steps"][2]["run"]["result"]["files"][0]
+    assert artifact["name"]=="document.pdf"
+    out=fitz.open(stream=base64.b64decode(artifact["base64"]),filetype="pdf")
+    text=" ".join(" ".join(page.get_text().split()) for page in out);out.close()
+    assert "Research report" in text and " ".join(summary.split()) in text
+    assert run(3).status_code==200 and balance()==196.4
+    stats=client.get(root+"/learning",headers=auth_headers).json()
+    assert stats["signal_updates"]=={"quality":0,"speed":3,"reliability":3}
+    assert client.get(root+"/guided",headers=auth_headers).json()[0]["completed"]==3
+    from app.db.models import User
+    from app.core.security import hash_password,create_access_token
+    other=User(email="guided-other@example.com",full_name="Other",hashed_password=hash_password("password123"))
+    db.add(other);db.commit()
+    h={"Authorization":"Bearer "+create_access_token({"sub":str(other.id)})}
+    assert client.get(path+"/guided",headers=h).status_code==404
+    assert client.post(path+"/guided/steps/task-1/run",headers=h).status_code==404
+
+
+def test_independent_roots_and_trial_validation(client,auth_headers,monkeypatch):
+    monkeypatch.setattr(llm,"_request_model",lambda *a:llm.Interpretation(status="ready",summary="Two texts",question=None,language=None,assumptions=[],
+        tasks=[llm.Task(capability="summarize",objective="summarize",source_text=None,depends_on=None) for _ in range(2)]))
+    root="/api/marketplace"
+    d=client.post(root+"/discoveries",headers=auth_headers,json={"request":"Summarize two independent texts"}).json()
+    path=root+"/discoveries/"+d["id"]
+    client.post(path+"/confirm",headers=auth_headers)
+    choices=[{"task_id":"task-"+str(i),"agent_id":"compact-summary","mode":"trial"} for i in (1,2)]
+    assert client.post(path+"/guided",headers=auth_headers,json={"selections":choices}).status_code==409
+    choices[1]["mode"]="paid"
+    assert client.post(path+"/guided",headers=auth_headers,json={"selections":choices}).status_code==200
+    configs=[{"task_id":"task-1","text":"First independent source."},{"task_id":"task-2","text":"Second independent source."}]
+    r=client.post(path+"/guided/inputs",headers=auth_headers,data={"config":json.dumps(configs)})
+    assert r.status_code==200,r.text
+    assert client.post(path+"/guided/steps/task-1/run",headers=auth_headers).status_code==200
+    p=client.post(path+"/guided/steps/task-2/run",headers=auth_headers).json()
+    assert p["steps"][1]["run"]["result"]["summary"]=="Second independent source."
+    assert p["charged_credits"]==1.1
