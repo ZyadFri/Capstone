@@ -22,10 +22,9 @@ try {
   browser=await chromium.launch({headless:true})
   const page=await browser.newPage({viewport:{width:1648,height:928},deviceScaleFactor:1})
   const user={id:1,email:'demo@example.com',full_name:'John',has_avatar:false}
-  await page.addInitScript(user=>localStorage.setItem('promptly-auth',JSON.stringify({state:{token:'visual-test-token',user},version:0})),user)
   await page.route('**/api/**',route=>{
     const path=new URL(route.request().url()).pathname
-    const payload=path.endsWith('/auth/me')?user:path.endsWith('/marketplace/wallet')?{balance:198.6,initial_balance:200}:(path.endsWith('/marketplace/agents')||path.endsWith('/marketplace/catalog'))?agents:null
+    const payload=path.endsWith('/workspace')?{stats:{total_workflows:0,completed:0,in_progress:0,not_started:0,individual_runs:0,credits_spent:0,balance:198.6},history:[]}:path.endsWith('/auth/me')?user:path.endsWith('/marketplace/wallet')?{balance:198.6,initial_balance:200}:(path.endsWith('/marketplace/agents')||path.endsWith('/marketplace/catalog'))?agents:null
     return route.fulfill({status:payload?200:404,contentType:'application/json',body:JSON.stringify(payload||{})})
   })
   const errors=[]
@@ -42,9 +41,17 @@ try {
   await page.screenshot({path:'visual-output/home-mobile.png',fullPage:true})
   await page.setViewportSize({width:1648,height:928})
   await page.getByRole('link',{name:'Launch Orchestrator'}).first().click()
+  await page.getByRole('heading',{name:'Log in'}).waitFor()
+  assert.match(page.url(),/next=%2Fmarketplace/)
+  await page.evaluate(user=>localStorage.setItem('promptly-auth',JSON.stringify({state:{token:'visual-test-token',user},version:0})),user)
+  await page.goto('http://127.0.0.1:5173/')
+  await page.getByRole('heading',{name:'My Workspace'}).waitFor()
+  await page.getByRole('heading',{name:'No workflows yet'}).waitFor()
+  await page.screenshot({path:'visual-output/workspace-empty.png',fullPage:true})
+  await page.getByRole('link',{name:'New workflow'}).click()
   await page.getByLabel('Your request').waitFor()
   await page.getByRole('link',{name:'Promptly home'}).click()
-  await page.getByRole('heading',{name:'Your marketplace for AI agents'}).waitFor()
+  await page.getByRole('heading',{name:'My Workspace'}).waitFor()
   await page.getByRole('link',{name:'Explore agents'}).click()
 
   await page.getByRole('heading',{name:'Agent registry'}).waitFor()

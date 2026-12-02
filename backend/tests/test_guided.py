@@ -31,6 +31,9 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     r=post("",{"selections":choices});assert r.status_code==200,r.text
     assert r.json()["total_credits"]==3.6 and r.json()["listed_credits"]==6.8
     assert balance()==200
+    history=client.get("/api/workspace",headers=auth_headers).json()
+    assert history["stats"]["not_started"]==1 and history["history"][0]["status"]=="not_started"
+    assert history["history"][0]["agents"]==["Paper to Dataset","Signal Summary","DocForge"]
     assert run(1).status_code==409
     doc=fitz.open();page=doc.new_page()
     source="Unique ALPHA research: the experiment measured water usage. Water usage fell by 25 percent. The control group had no change."
@@ -44,6 +47,9 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     p=r.json();assert p["next_task_id"]=="task-2"
     extracted=p["steps"][0]["run"]["result"]["text"]
     assert "Unique ALPHA" in extracted and p["steps"][1]["run"] is None and balance()==200
+    history=client.get("/api/workspace",headers=auth_headers).json()
+    assert history["stats"]["in_progress"]==1 and history["history"][0]["completed"]==1
+    assert history["history"][0]["href"]=="/marketplace/guided/"+did
     assert run(1).json()["steps"][0]["run"]["id"]==p["steps"][0]["run"]["id"]
     assert run(3).status_code==409
     p=client.get(path+"/guided",headers=auth_headers).json();assert p["next_task_id"]=="task-2"
@@ -59,6 +65,10 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     text=" ".join(" ".join(page.get_text().split()) for page in out);out.close()
     assert "Research report" in text and " ".join(summary.split()) in text
     assert run(3).status_code==200 and balance()==196.4
+    history=client.get("/api/workspace",headers=auth_headers).json()
+    assert history["stats"]=={"total_workflows":1,"completed":1,"in_progress":0,"not_started":0,"individual_runs":0,"credits_spent":3.6,"balance":196.4}
+    assert history["history"][0]["completed"]==3 and history["history"][0]["charged_credits"]==3.6
+    assert "result" not in history["history"][0] and "base64" not in json.dumps(history)
     stats=client.get(root+"/learning",headers=auth_headers).json()
     assert stats["signal_updates"]=={"quality":0,"speed":3,"reliability":3}
     assert client.get(root+"/guided",headers=auth_headers).json()[0]["completed"]==3
@@ -68,6 +78,8 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     db.add(other);db.commit()
     h={"Authorization":"Bearer "+create_access_token({"sub":str(other.id)})}
     assert client.get(path+"/guided",headers=h).status_code==404
+    assert client.get("/api/workspace",headers=h).json()["history"]==[]
+    assert client.get("/api/workspace").status_code in (401,403)
     assert client.post(path+"/guided/steps/task-1/run",headers=h).status_code==404
 
 
