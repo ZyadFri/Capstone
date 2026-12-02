@@ -5,6 +5,7 @@ import { useAuthStore } from './store/auth'
 import { authLink, returnPath } from './services/returnPath'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
+import Workspace from './pages/Workspace'
 import LearningLab from './pages/LearningLab'
 import GuidedWorkflow from './pages/GuidedWorkflow'
 import { WorkflowStudio, AgentArena, OptimizationLab } from './pages/Studio'
@@ -55,10 +56,11 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      {!token && <Route path="/" element={<Landing />} />}
       <Route path="/login" element={token ? <Navigate to={returnPath(location.search)} replace /> : <Login />} />
       <Route path="/register" element={token ? <Navigate to={returnPath(location.search)} replace /> : <Register />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
+        {token && <Route path="/" element={<Workspace />} />}
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/marketplace/review/:id" element={<ReviewRequest />} />
         <Route path="/marketplace/recommendations/:id" element={<Recommendations />} />
@@ -72,7 +74,7 @@ export default function App() {
         <Route path="/arena" element={<AgentArena />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
-      <Route path="*" element={<Navigate to={token ? '/marketplace' : '/'} replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

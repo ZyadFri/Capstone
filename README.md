@@ -105,3 +105,7 @@ Utility operation parameters are editable on the execution page. PDF merge expec
 ## Guided orchestration
 
 Confirm the interpreted tasks, select one agent and trial/paid mode for **every** task, then save root inputs and step options. The guided workflow runs one step per explicit approval, stores intermediate results and passes actual predecessor text into the dependent step. No provider calls or credits are used during selection or input configuration. Pause by returning to the orchestrator; saved workflows are listed there. Completed runs are idempotent and preserve Learning Lab feedback. The interpreter supports text-output dependencies (including PDF extraction into summary and PDF generation), plus typed single-artifact chains such as cleaning CSV then charting it, compressing a processed PDF, and image resizing then compression. Ambiguous multi-file or incompatible output connections are rejected. Root inputs are saved in the local database with the plan; avoid using sensitive data in shared demo accounts.
+
+## Personal workspace
+
+Signed-out visitors see the public landing page at `/`. Signed-in users see their personal workspace at the same URL, with actual guided workflows, Studio and Arena plans, and historical individual executions. History is private per account and uses lightweight metadata, not stored inputs or output files. Workflow progress and charged credits are computed from successful saved executions. Login defaults to the workspace unless a protected internal destination was requested.
