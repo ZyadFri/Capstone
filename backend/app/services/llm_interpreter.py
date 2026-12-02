@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.core.config import settings
 from app.services.agent_orchestrator import active_agents, LABELS, INPUTS
+from app.services.chain_types import can_chain
 
 Capability = Literal[tuple(LABELS)]
 TEXT_OUTPUTS = {"extract_pdf", "summarize", "translate", "ocr", "mask_text", "transcribe"}
@@ -52,7 +53,7 @@ def _request_model(request: str, input_type: str) -> Interpretation:
         "A clear task such as summarizing a text can be ready even when the actual file or source text will be provided later. "
         "Use explicit input format if supplied; explain conflicts or ask a question rather than silently substituting an incompatible format. "
         "For PDF summarization, extract PDF then summarize its text. For CSV analysis use analyze_csv; it outputs statistics, not text for chaining. "
-        "For a sequence, depends_on is the zero-based index of one earlier task, or null. Independent tasks use null. Connect each downstream text operation to the preceding text-producing task when the user wants that output processed. For a PDF report from a summary, make_document depends on summarize or translate. Do not invent dependencies between incompatible output and input types. The user configures the document format before execution. "
+        "For a sequence, depends_on is the zero-based index of one earlier task, or null. Independent tasks use null. Connect each downstream text operation to the preceding text-producing task when the user wants that output processed. For a PDF report from a summary, make_document depends on summarize or translate. For file pipelines, connect clean_csv to chart_csv or analyze_csv, PDF processing to another PDF operation, and image processing to another image operation. Only connect known single-file or text outputs that match the next input. Do not invent dependencies between incompatible output and input types. The user configures the document format before execution. "
         "Return at most six tasks, each with a specific short objective in the user's language. "
         "Never run, answer, summarize, or translate the request itself. No prices or invented agent IDs. "
         "Only return ready if every essential step is supported. The server handles budget, quality and speed ranking."
@@ -108,7 +109,7 @@ def interpret(request: str, input_type: str = "auto") -> dict:
     for i, task in enumerate(result.tasks):
         dep = task.depends_on
         source = INPUTS[task.capability]
-        if dep is not None and (not 0 <= dep < i or source != "text" or result.tasks[dep].capability not in TEXT_OUTPUTS):
+        if dep is not None and (not 0 <= dep < i or not can_chain(result.tasks[dep].capability, source)):
             raise InterpreterError("The model returned an incompatible task dependency. Please retry.")
         if dep is None and input_type != "auto" and source != input_type and source != "file" and not (source == "table" and input_type == "csv"):
             return empty("clarification", f"Your requested task requires {source.upper()} input. Should the source format be changed?")

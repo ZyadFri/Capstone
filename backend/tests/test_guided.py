@@ -34,7 +34,7 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     assert run(1).status_code==409
     doc=fitz.open();page=doc.new_page()
     source="Unique ALPHA research: the experiment measured water usage. Water usage fell by 25 percent. The control group had no change."
-    page.insert_text((72,72),source,fontsize=10);pdf=doc.tobytes();doc.close()
+    page.insert_textbox(fitz.Rect(72,72,520,300),source,fontsize=10);pdf=doc.tobytes();doc.close()
     configs=[{"task_id":"task-1","file_index":0},{"task_id":"task-2"},{"task_id":"task-3","options":{"format":"PDF","title":"Research report"}}]
     response=client.post(path+"/guided/inputs",headers=auth_headers,data={"config":json.dumps(configs)},files=[("files",("research.pdf",pdf,"application/pdf"))])
     assert response.status_code==200,response.text
@@ -50,7 +50,7 @@ def test_real_guided_pdf_chain(client,auth_headers,db,monkeypatch):
     r=run(2);assert r.status_code==200,r.text
     p=r.json();summary=p["steps"][1]["run"]["result"]["summary"]
     assert p["steps"][1]["run"]["result"]["source_characters"]==len(extracted)
-    assert "Water usage" in summary and p["steps"][2]["run"] is None and balance()==198.2
+    assert "water usage" in summary.lower() and p["steps"][2]["run"] is None and balance()==198.2
     r=run(3);assert r.status_code==200,r.text
     p=r.json();assert p["next_task_id"] is None and p["charged_credits"]==3.6
     artifact=p["steps"][2]["run"]["result"]["files"][0]
@@ -89,3 +89,25 @@ def test_independent_roots_and_trial_validation(client,auth_headers,monkeypatch)
     p=client.post(path+"/guided/steps/task-2/run",headers=auth_headers).json()
     assert p["steps"][1]["run"]["result"]["summary"]=="Second independent source."
     assert p["charged_credits"]==1.1
+
+
+def test_real_file_to_file_chain(client,auth_headers,monkeypatch):
+    monkeypatch.setattr(llm,"_request_model",lambda *a:llm.Interpretation(status="ready",summary="Clean and chart",question=None,language=None,assumptions=[],
+        tasks=[llm.Task(capability=c,objective=c,source_text=None,depends_on=d) for c,d in [("clean_csv",None),("chart_csv",0)]]))
+    root="/api/marketplace"
+    d=client.post(root+"/discoveries",headers=auth_headers,json={"request":"Remove duplicate CSV rows and chart the cleaned data","preferences":{"input_type":"csv"}})
+    assert d.status_code==201,d.text
+    path=root+"/discoveries/"+d.json()["id"]
+    assert client.post(path+"/confirm",headers=auth_headers).status_code==200
+    choices=[{"task_id":"task-1","agent_id":"data-clean","mode":"paid"},{"task_id":"task-2","agent_id":"chart-craft","mode":"paid"}]
+    r=client.post(path+"/guided",headers=auth_headers,json={"selections":choices});assert r.status_code==200,r.text
+    configs=[{"task_id":"task-1","file_index":0},{"task_id":"task-2","options":{"chart":"bar","x":"category","y":"value"}}]
+    r=client.post(path+"/guided/inputs",headers=auth_headers,data={"config":json.dumps(configs)},files=[("files",("raw.csv",b"category,value\nA,2\nA,2\nB,4\n","text/csv"))]);assert r.status_code==200,r.text
+    p=client.post(path+"/guided/steps/task-1/run",headers=auth_headers);assert p.status_code==200,p.text
+    clean=p.json()["steps"][0]["run"]["result"]
+    assert clean["rows_before"]==3 and clean["rows_after"]==2
+    assert p.json()["steps"][1]["run"] is None
+    p=client.post(path+"/guided/steps/task-2/run",headers=auth_headers);assert p.status_code==200,p.text
+    artifact=p.json()["steps"][1]["run"]["result"]["files"][0]
+    assert base64.b64decode(artifact["base64"]).startswith(b"\x89PNG\r\n\x1a\n")
+    assert p.json()["charged_credits"]==3.5

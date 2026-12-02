@@ -21,6 +21,7 @@ from app.api.routes.marketplace import owned_discovery, wallet, used_trials, exe
 from app.db.database import get_db
 from app.db.models import GuidedPlan, DiscoveryRequest, AgentExecution, User
 from app.services.agent_orchestrator import AGENTS, rank_agents
+from app.services.chain_types import can_chain, configure_output
 
 router = APIRouter(prefix="/marketplace", tags=["Guided orchestrator"])
 # Fixed-size in-process locks avoid concurrent duplicate engine calls on our
@@ -119,9 +120,9 @@ def create_guided(discovery_id:str,body:Choices,user:User=Depends(get_current_us
                     raise HTTPException(409,"A free trial is already used or selected for this agent")
                 trials.add(agent.id)
             dep=task.get("depends_on")
-            if dep and (dep not in seen or task["input_type"]!="text" or seen[dep].produces not in TEXT_OUTPUTS):
-                raise HTTPException(422,"Unsupported workflow dependency: only text outputs may feed text tasks")
-            seen[task["id"]]=agent
+            if dep and (dep not in seen or not can_chain(seen[dep],task["input_type"])):
+                raise HTTPException(422,"Unsupported workflow dependency: incompatible predecessor output")
+            seen[task["id"]]=task["capability"]
             selected.append({**choice.model_dump(),"agent_name":agent.name,"price_units":agent.price_units,
                              "charge_units":0 if choice.mode=="trial" else agent.price_units})
         if sum(s["charge_units"] for s in selected)>wallet(db,user.id).balance_units:
@@ -149,8 +150,12 @@ def save_inputs(discovery_id:str,config:str=Form(...),files:list[UploadFile]=Fil
         used=set()
         for task in tasks:
             c=by_id[task["id"]]
-            entry={"options":c.options,"language":c.language or row.interpretation.get("language") or "French"}
-            if len(json.dumps(c.options))>4000:
+            try:
+                options=configure_output(task["capability"],c.options,{t["input_type"] for t in tasks if t.get("depends_on")==task["id"]})
+            except ValueError as exc:
+                raise HTTPException(422,str(exc)) from None
+            entry={"options":options,"language":c.language or row.interpretation.get("language") or "French"}
+            if len(json.dumps(options))>4000:
                 raise HTTPException(422,"Options are too large")
             if task.get("depends_on"):
                 if c.text or c.file_index is not None:
@@ -200,10 +205,25 @@ def run_step(discovery_id:str,task_id:str,user:User=Depends(get_current_user),db
             source=done.get(dep)
             if not source:
                 raise HTTPException(409,"Prerequisite is not complete")
-            text=next((source.result[k] for k in ("text","summary","translation")
-                       if isinstance(source.result.get(k),str) and source.result[k].strip()),"")
-            if not text.strip() or len(text)>MAX_TEXT:
-                raise HTTPException(422,"Prerequisite output is empty or exceeds the supported text length; no next agent was run")
+            if task["input_type"]=="text":
+                text=next((source.result[k] for k in ("text","summary","translation")
+                           if isinstance(source.result.get(k),str) and source.result[k].strip()),"")
+                if not text.strip() or len(text)>MAX_TEXT:
+                    raise HTTPException(422,"Prerequisite output is empty or exceeds the supported text length; no next agent was run")
+            else:
+                ext=EXTENSIONS.get(task["input_type"],())
+                artifacts=[a for a in source.result.get("files",[]) if isinstance(a.get("name"),str)
+                           and (not ext or a["name"].lower().endswith(ext))]
+                if len(artifacts)!=1:
+                    raise HTTPException(422,"Prerequisite must produce exactly one compatible file; no next agent was run")
+                a=artifacts[0]
+                try:
+                    raw=base64.b64decode(a["base64"],validate=True)
+                except (ValueError,KeyError,TypeError):
+                    raise HTTPException(422,"Prerequisite file cannot be decoded") from None
+                if not raw or len(raw)>MAX_FILE:
+                    raise HTTPException(413,"Prerequisite file exceeds the input limit or is empty")
+                upload=UploadFile(io.BytesIO(raw),filename=a["name"],headers=Headers({"content-type":a.get("mime","application/octet-stream")}))
         elif "file" in cfg:
             file=cfg["file"]
             upload=UploadFile(io.BytesIO(base64.b64decode(file["base64"])),filename=file["name"],
