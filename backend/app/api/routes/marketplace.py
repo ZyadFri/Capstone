@@ -190,7 +190,7 @@ def execute_selected(discovery_id, task_id, agent_id, mode, request_key, text, l
         return run_payload(previous, db)
     agent = AGENTS[agent_id]
     if row.interpretation.get("studio_kind"):
-        text, language, approved_options = studio.enforce_node(db,row,task,agent_id,mode,request_key)
+        text, language, approved_options, file = studio.enforce_node(db,row,task,agent_id,mode,request_key)
         options = json.dumps(approved_options)
         source_run_id = ""
     trial_key = f"{user.id}:{agent_id}" if mode == "trial" else None
@@ -250,6 +250,16 @@ def execute_selected(discovery_id, task_id, agent_id, mode, request_key, text, l
         raise HTTPException(422, "The agent could not process this input. No credits were charged.") from None
 
     elapsed_ms = (perf_counter()-started)*1000
+    if row.interpretation.get("studio_kind"):
+        import hashlib
+        source_bytes=content if asset else text.encode("utf-8")
+        result["_execution"]={"engine":"OpenAI / tools" if agent_id in studio.OPENAI_IDS else "Local processing",
+            "input_type":task["input_type"],"input_name":file.filename if asset else None,"input_bytes":len(source_bytes),
+            "input_sha256":hashlib.sha256(source_bytes).hexdigest(),"elapsed_ms":round(elapsed_ms,3),
+            "output_bytes":len(json.dumps(result,ensure_ascii=False).encode("utf-8")),
+            "output_type":result.get("type","structured result")}
+        if file:
+            file.file.close()
     # Commit the debit and result together. Concurrent paid runs cannot overspend.
     # A unique trial key enforces one successful trial per account per agent.
     if charge:

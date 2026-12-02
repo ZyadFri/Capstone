@@ -1,13 +1,15 @@
+import base64
+import json
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, File, Form, UploadFile
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import DiscoveryRequest, User
+from app.db.models import DiscoveryRequest, User, StudioInput
 from app.services import studio
 from app.services.agent_orchestrator import AGENTS, availability
 from app.api.routes.marketplace import owned_discovery, run_agent, run_payload, wallet
@@ -20,12 +22,14 @@ class Node(BaseModel):
     agent_id: str = Field(min_length=1,max_length=80)
     capability: str = Field(min_length=1,max_length=80)
     parents: list[str] = Field(default_factory=list,max_length=7)
+    options: dict[str,str] = Field(default_factory=dict)
     language: Literal["French","Spanish","Arabic"] = "French"
 
 
 class Plan(BaseModel):
     title: str = Field(min_length=1,max_length=100)
-    text: str = Field(min_length=1,max_length=100000)
+    text: str = Field(default="",max_length=100000)
+    input_type: Literal["text","pdf","csv","table","image","audio","zip","file"] = "text"
     budget: float = Field(ge=.1,le=200,allow_inf_nan=False)
     quality_weight: int = Field(default=50,ge=0,le=100)
     speed_weight: int = Field(default=30,ge=0,le=100)
@@ -47,7 +51,7 @@ def get_plan(db,user_id,plan_id):
 def payload(db,row):
     done=studio.executions(db,row)
     tasks=row.interpretation["tasks"]
-    return {"id":row.id,"kind":row.interpretation["studio_kind"],"title":row.interpretation["summary"],
+    return {"input_type":row.preferences.get("input_type","text"),"input_name":row.interpretation.get("input_name"),"id":row.id,"kind":row.interpretation["studio_kind"],"title":row.interpretation["summary"],
             "approved":row.confirmed,"budget":row.preferences["max_credits"],
             "total_credits":sum(n["price_units"] for n in tasks)/10,
             "charged_credits":sum(r.charged_units for r in done.values())/10,
@@ -63,6 +67,51 @@ def list_plans(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     rows=db.query(DiscoveryRequest).filter_by(user_id=user.id).order_by(DiscoveryRequest.created_at.desc()).all()
     return [{"id":r.id,"kind":r.interpretation["studio_kind"],"title":r.interpretation["summary"],"approved":r.confirmed}
             for r in rows if r.interpretation.get("studio_kind")][:50]
+
+
+@router.get("/catalog")
+def studio_catalog(user:User=Depends(get_current_user)):
+    return studio.catalog()
+
+
+@router.post("/workflow-input",status_code=201)
+def create_typed_workflow(config:str=Form(...),file:UploadFile|None=File(None),
+                          user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    try:
+        body=Plan.model_validate_json(config)
+    except (ValueError,ValidationError):
+        raise HTTPException(422,"Invalid workflow configuration") from None
+    if not body.title.strip():
+        raise HTTPException(422,"Name your workflow")
+    text=body.text.strip()
+    stored=None
+    if body.input_type=="text":
+        if not text or file:
+            raise HTTPException(422,"Provide original text only")
+    else:
+        if not file or not file.filename or text:
+            raise HTTPException(422,"Upload the original file")
+        ext=studio.FILE_TYPES[body.input_type]
+        if ext and not file.filename.lower().endswith(ext):
+            raise HTTPException(422,"File extension does not match the selected input type")
+        raw=file.file.read(10*1024*1024+1)
+        if not raw or len(raw)>10*1024*1024:
+            raise HTTPException(413,"Upload a nonempty file up to 10 MB")
+        stored={"name":file.filename,"mime":file.content_type or "application/octet-stream",
+                "base64":base64.b64encode(raw).decode("ascii")}
+        text=file.filename
+    tasks=studio.typed_plan([n.model_dump() for n in body.nodes],body.budget,body.input_type)
+    row=DiscoveryRequest(id=str(uuid4()),user_id=user.id,request=text,
+        preferences={"input_type":body.input_type,"max_credits":body.budget,"quality_weight":body.quality_weight,
+                     "speed_weight":body.speed_weight,"ranking_mode":"static"},
+        interpretation={"studio_kind":"workflow","typed_studio":True,"input_name":stored["name"] if stored else None,
+                        "status":"ready","summary":body.title,"tasks":tasks,"language":None,"assumptions":[],"method":"validated typed DAG"},
+        confirmed=False)
+    db.add(row);db.flush()
+    if stored:
+        db.add(StudioInput(discovery_id=row.id,data=stored))
+    db.commit()
+    return payload(db,row)
 
 
 @router.post("/plans/{kind}",status_code=201)

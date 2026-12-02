@@ -4,10 +4,15 @@ A studio plan is an immutable DiscoveryRequest with explicitly selected nodes.
 Every successful node has a stable execution key and uses normal marketplace
 billing and learning. Dependencies can fan out and join text outputs.
 """
+import base64
+import io
+import json
 from uuid import UUID, uuid5
+from starlette.datastructures import Headers, UploadFile
 from fastapi import HTTPException
-from app.db.models import AgentExecution
+from app.db.models import AgentExecution, StudioInput
 from app.services.agent_orchestrator import AGENTS, LABELS, INPUTS, availability, rank_agents
+from app.services.chain_types import TEXT_CAPABILITIES
 
 # Start with text workflows whose default options are supported and whose
 # input/output contracts are known. Binary artifacts can be terminal nodes.
@@ -70,6 +75,115 @@ def plan_nodes(nodes, budget, kind):
     return tasks, total
 
 
+# The catalog is authoritative for capability-specific input types, including
+# multi-capability agents. Structured reports are terminal unless an explicit
+# text or single-file output contract exists.
+FILE_TYPES={"pdf":(".pdf",),"csv":(".csv",),"table":(".csv",".json",".xlsx"),
+            "image":(".png",".jpg",".jpeg",".webp"),"audio":(".wav",".mp3",".m4a",".flac",".ogg"),
+            "zip":(".zip",),"file":(),"docx":(".docx",)}
+OPENAI_IDS={"polyglot","deep-summary","multi-agent-researcher","devpulse-ai","deep-research","system-architect",
+            "teaching-team","coding-team","uiux-feedback","ai-journalist","meal-planner",
+            "competitor-intelligence","seo-audit","meeting-agent"}
+
+
+def input_contract(cap,source):
+    expected=INPUTS[cap]
+    if expected==source:
+        return source
+    if expected=="file" and source in FILE_TYPES:
+        return "file"
+    if cap=="convert_table" and source=="csv":
+        return "csv"
+    return None
+
+
+def output_contract(cap,opts):
+    if cap in TEXT_CAPABILITIES:
+        return "text"
+    if cap in {"pdf_split","pdf_merge","pdf_compress"}:
+        return "pdf"
+    if cap in {"image_resize","image_compress","image_convert","chart_csv","qr_code","remove_background","detect_objects"}:
+        return "image"
+    if cap=="clean_csv":
+        return "csv"
+    if cap=="make_document":
+        return "pdf" if opts.get("format","PDF")=="PDF" else "docx"
+    if cap=="convert_table":
+        return "csv" if opts.get("format","JSON")=="CSV" else "table"
+    if cap=="text_to_speech":
+        return "audio"
+    if cap=="zip_create":
+        return "zip"
+    return "report" if cap!="zip_extract" else "multiple files"
+
+
+def catalog():
+    return [{"id":a.id,"name":a.name,"available":availability(a.id)[0],"reason":availability(a.id)[1],
+             "engine":"OpenAI / tools" if a.id in OPENAI_IDS else "Local processing",
+             "cost":a.price_units/10,"operations":[{"capability":c,"label":LABELS[c],"input_type":INPUTS[c],
+               "output_type":output_contract(c,{})} for c in a.capabilities]}
+            for a in AGENTS.values()]
+
+
+def typed_plan(nodes,budget,source_type):
+    ordered=topo(nodes); tasks=[]; mapped={}
+    for n in ordered:
+        a=AGENTS.get(n["agent_id"]); cap=n["capability"]; parents=n["parents"]
+        if not a or cap not in a.capabilities or not availability(a.id)[0]:
+            raise HTTPException(422,"Choose an available agent and supported operation")
+        source_types=[mapped[p]["output_type"] for p in parents] if parents else [source_type]
+        if len(source_types)>1 and any(t!="text" for t in source_types):
+            raise HTTPException(422,"Only text outputs can be combined from multiple steps")
+        accepted=input_contract(cap,source_types[0])
+        if not accepted or accepted not in a.accepts:
+            raise HTTPException(422,a.name+" cannot process "+source_types[0]+"; choose a compatible input or agent")
+        options={k:v for k,v in n.get("options",{}).items() if v}
+        if cap=="make_document":
+            options.setdefault("format","PDF")
+        if len(json.dumps(options))>4000:
+            raise HTTPException(422,"Options are too large")
+        task={"id":n["id"],"agent_id":a.id,"agent_name":a.name,"capability":cap,"label":LABELS[cap],
+              "input_type":accepted,"output_type":output_contract(cap,options),"parents":parents,
+              "depends_on":parents[0] if len(parents)==1 else None,"language":n["language"],
+              "options":options,"price_units":a.price_units,"source_text":None}
+        tasks.append(task);mapped[n["id"]]=task
+    if sum(t["price_units"] for t in tasks)/10>budget+1e-9:
+        raise HTTPException(422,"Total listed price exceeds your approved budget")
+    return tasks
+
+
+def upload_from(data,kind):
+    try:
+        filename=data["name"]; raw=base64.b64decode(data["base64"],validate=True)
+    except (KeyError,ValueError,TypeError):
+        raise HTTPException(422,"The saved file is invalid") from None
+    extensions=FILE_TYPES[kind]
+    if not raw or len(raw)>10*1024*1024 or (extensions and not filename.lower().endswith(extensions)):
+        raise HTTPException(422,"The saved file does not match the required format or size")
+    return UploadFile(io.BytesIO(raw),filename=filename,headers=Headers({"content-type":data.get("mime","application/octet-stream")}))
+
+
+def typed_input(db,row,task):
+    parents=task["parents"]; kind=task["input_type"]
+    if not parents:
+        if kind=="text":
+            return row.request,None
+        source=db.get(StudioInput,row.id)
+        if not source:
+            raise HTTPException(409,"Original file is missing")
+        return "",upload_from(source.data,kind)
+    if kind=="text":
+        return node_input(db,row,task),None
+    done=executions(db,row)
+    if len(parents)!=1 or parents[0] not in done:
+        raise HTTPException(409,"Complete the file-producing prerequisite first")
+    ext=FILE_TYPES[kind]
+    files=[a for a in done[parents[0]].result.get("files",[]) if not ext or a.get("name","").lower().endswith(ext)]
+    if len(files)!=1:
+        raise HTTPException(422,"The prerequisite must produce exactly one compatible file")
+    return "",upload_from(files[0],kind)
+
+
 def execution_key(plan_id, node_id):
     return uuid5(UUID(plan_id), node_id)
 
@@ -105,7 +219,11 @@ def enforce_node(db, row, task, agent_id, mode, request_key):
     agent=AGENTS[agent_id]
     if agent.price_units != task["price_units"]:
         raise HTTPException(409, "Agent price changed. Create and approve a new plan")
-    return node_input(db,row,task), task["language"], task["options"]
+    if row.interpretation.get("typed_studio"):
+        text,file=typed_input(db,row,task)
+    else:
+        text,file=node_input(db,row,task),None
+    return text, task["language"], task["options"], file
 
 
 def dominates(a,b):

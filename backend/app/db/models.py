@@ -83,3 +83,10 @@ class GuidedPlan(Base):
     selections = Column(JSON, nullable=False)
     inputs = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StudioInput(Base):
+    """Private original file stored separately from the history projection."""
+    __tablename__ = "studio_inputs"
+    discovery_id = Column(String(36), ForeignKey("discovery_requests.id"), primary_key=True)
+    data = Column(JSON, nullable=False)
