@@ -95,7 +95,7 @@ function PlanStatus({plan,busy,running,approve,runAll,reset,rate}:{plan:Plan;bus
   </>
 }
 const sourceTypes=[['text','Text'],['pdf','PDF document'],['csv','CSV dataset'],['table','Excel / JSON table'],['image','Image'],['audio','Audio recording'],['zip','ZIP archive'],['file','Other file']]
-function matchesInput(op:StudioOperation,input:string){return op.input_type===input||(op.input_type==='file'&&input!=='text'&&input!=='report'&&input!=='multiple files')||(op.capability==='convert_table'&&input==='csv')}
+function matchesInput(op:StudioOperation,input:string){return op.input_type===input||(op.input_type==='file'&&['pdf','csv','table','image','audio','zip','file','docx'].includes(input))||(op.capability==='convert_table'&&input==='csv')}
 function getOutput(op:StudioOperation|undefined,options:Record<string,string>={}){if(!op)return 'unknown';if(op.capability==='make_document')return options.format==='DOCX'?'docx':'pdf';if(op.capability==='convert_table')return options.format==='CSV'?'csv':'table';return op.output_type}
 export function WorkflowStudio(){
   const {agents,error:catalogError}=useCatalog(),p=usePlans('workflow')
@@ -112,7 +112,7 @@ export function WorkflowStudio(){
   function candidates(input:string){return catalog.flatMap(a=>a.operations.map(op=>({a,op,ok:a.available&&matchesInput(op,input)})))}
   function add(){if(nodes.length>=8)return;const previous=nodes[nodes.length-1],prevType=previous?output(previous):sourceType;const choices=candidates(prevType).filter(c=>c.ok);const parent=previous&&choices.length?previous:null;const available=parent?choices:candidates(sourceType).filter(c=>c.ok);const selected=available.find(c=>c.a.id==='compact-summary')||available[0];if(selected)setNodes(ns=>[...ns,{id:'n'+Date.now().toString(36),agent_id:selected.a.id,capability:selected.op.capability,parents:parent?[parent.id]:[],language:'French',options:selected.op.capability==='make_document'?{format:'PDF'}:{}}])}
   function setInputType(v:string){setSourceType(v);setFile(null);setText('');setNodes([])}
-  function loadDemo(){setSourceType('text');setFile(null);setNodes(initial.map(n=>({...n,options:n.capability==='make_document'?{format:'PDF'}:{}})));setText(example);setTitle('Research brief workflow');setBudget(15)}
+  function loadDemo(){setSourceType('text');setFile(null);setNodes(initial.map<NodeDraft>(n=>({...n,options:n.capability==='make_document'?{format:'PDF'}:{}})));setText(example);setTitle('Research brief workflow');setBudget(15)}
   function remove(id:string){setNodes(ns=>ns.filter(n=>n.id!==id).map(n=>({...n,parents:n.parents.filter(x=>x!==id)})))}
   const canSave=!!title.trim()&&(sourceType==='text'?!!text.trim():!!file&&file.size<=10*1024*1024)&&nodes.length>0&&nodes.every(valid)&&budget>=.1&&budget<=200&&total<=budget
   return <div className="studio-page"><Header title="Workflow Studio" desc="Choose your original input, add processing steps, then run the connected workflow. Each arrow means the next agent receives the previous agent's output." icon={<Workflow size={112} strokeWidth={.9}/>} tag="VISUAL WORKFLOW BUILDER"/><ErrorMsg value={catalogError||catalogIssue||p.error}/><SavedPlans saved={p.saved} busy={p.busy} open={p.open}/>

@@ -109,3 +109,7 @@ Confirm the interpreted tasks, select one agent and trial/paid mode for **every*
 ## Personal workspace
 
 Signed-out visitors see the public landing page at `/`. Signed-in users see their personal workspace at the same URL, with actual guided workflows, Studio and Arena plans, and historical individual executions. History is private per account and uses lightweight metadata, not stored inputs or output files. Workflow progress and charged credits are computed from successful saved executions. Login defaults to the workspace unless a protected internal destination was requested.
+
+### Typed Workflow Studio
+
+Start with a blank workflow, choose the original data type, upload a file or paste text, and add compatible processing operations. The full catalog can be shown with incompatible and unavailable agents disabled. The Studio accepts text, PDF, CSV, table, image, audio, ZIP and generic files up to 10 MB; typed single-file and text outputs can feed later steps, and multiple text branches may be merged. Structured reports or ambiguous multiple files are terminal. Results include actual input size and SHA-256, measured engine latency and serialized output size; local algorithms may finish in milliseconds. Uploaded inputs are stored privately in the database. External agents require their configured providers.
