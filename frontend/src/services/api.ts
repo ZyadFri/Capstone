@@ -42,9 +42,20 @@ export interface MarketplaceAgent {
   id: string; name: string; description: string; capabilities: string[]; accepts: string[]
   produces: string; credit_cost: number; quality_estimate: number; latency: string; accent: string
   category?: string; available?: boolean; setup?: string | null; trial_available: boolean; match_score?: number; selection_reason?: string
-  learning?: {static_rank:number; estimated_reward:number; exploration_bonus:number; observations:number; active:boolean}
+  learning?: LearningEstimate
   provider_status?: Array<{provider:string;configured:boolean;required:boolean;status:string}>
   input_schema?: Record<string,any>; output_schema?: Record<string,any>
+}
+export interface LearningEstimate {
+  static_rank:number; estimated_reward:number; exploration_bonus:number; observations:number; active:boolean
+  score:number; effective_observations:number; policy_version:string; half_life:number
+  reason:'static'|'cold_start'|'learned'|'exploration'
+  components:{quality:number;cost:number;speed:number;reliability:number}
+  signals:{quality:number;speed:number;reliability:number}
+}
+export interface LearningDecision extends LearningEstimate {
+  selection_source:'user'; ranking_mode:'static'|'adaptive'; recommended_agent_id:string
+  chosen_rank:number; eligible_agent_ids:string[]
 }
 export type CatalogAgent = Pick<MarketplaceAgent, 'id' | 'name' | 'description' | 'capabilities' | 'accepts' | 'produces' | 'credit_cost' | 'quality_estimate' | 'latency' | 'accent' | 'category'>
 export interface DiscoveryTask {
@@ -53,7 +64,7 @@ export interface DiscoveryTask {
 export interface AgentRun {
   id: string; discovery_id: string; task_id: string; agent_id: string; mode: 'trial' | 'paid'
   studio_kind?: 'workflow' | 'arena' | null
-  learning?: {elapsed_ms:number; rating:number|null; reward:number|null} | null
+  learning?: {elapsed_ms:number; rating:number|null; reward:number|null; decision?:LearningDecision|null} | null
   charged_credits: number; result: Record<string, any>; created_at: string
 }
 export interface Discovery {
@@ -64,12 +75,22 @@ export interface Discovery {
 }
 export interface LearningStats {
   attempts:number; successes:number; ratings:number; updates:number; pending_feedback:number; average_reward:number|null; history_limit:number; alpha:number
-  timeline:Array<{step:number;reward:number;average:number}>
-  agents:Array<{agent_id:string;attempts:number;successes:number;ratings:number;updates:number;average_latency_ms:number;average_reward:number|null}>
+  policy_version:string;half_life:number;feedback_coverage:number|null
+  signal_updates:{quality:number;speed:number;reliability:number}
+  pending_runs:Array<{execution_id:string;agent_id:string;elapsed_ms:number;created_at:string}>
+  timeline:Array<{step:number;reward:number;average:number;recent_average:number}>
+  agents:Array<{agent_id:string;attempts:number;successes:number;ratings:number;updates:number;average_latency_ms:number;average_reward:number|null;success_rate:number;feedback_coverage:number|null}>
 }
-export interface SimulationConfig {episodes:number;seed:number;quality_weight:number;speed_weight:number;alpha:number}
-export interface SimulationPoint {episode:number;static:number;adaptive:number;oracle:number}
-export interface SimulationResult {synthetic:boolean;episodes:number;seed:number;alpha:number;weights:number[];curve:SimulationPoint[];final:SimulationPoint;agents:Array<{id:string;name:string;static:number;adaptive:number}>}
+export interface SimulationConfig {episodes:number;seed:number;quality_weight:number;speed_weight:number;alpha:number;runs:number;scenario:'stationary'|'drift';half_life:number}
+export interface PolicyValues {static:number;adaptive:number;random:number;oracle:number}
+export interface SimulationPoint extends PolicyValues {episode:number}
+export interface SimulationResult {
+  synthetic:boolean;policy_version:string;episodes:number;seed:number;alpha:number;runs:number;scenario:'stationary'|'drift';half_life:number;change_episode:number|null
+  weights:number[];curve:SimulationPoint[];regret_curve:SimulationPoint[];final:SimulationPoint;regret:PolicyValues
+  difference_ci95:{low:number;high:number}|null;win_rate:number
+  per_run:Array<{seed:number;final:SimulationPoint;regret:PolicyValues}>
+  agents:Array<{id:string;name:string;static:number;adaptive:number;random:number}>
+}
 export const learningApi = {
   stats: ():Promise<LearningStats> => api.get('/marketplace/learning').then(r=>r.data),
   simulate: (config:SimulationConfig):Promise<SimulationResult> => api.post('/marketplace/learning/simulate',config).then(r=>r.data),

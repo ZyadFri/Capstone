@@ -41,6 +41,29 @@ cd backend && python -m pytest -q
 cd frontend && npm run build
 ```
 
+## Adaptive learning and experiments
+
+Open **Learning Lab** at http://localhost:5173/learning after signing in. The marketplace's adaptive option uses a personal contextual bandit, with separate regularized linear models for each agent and capability:
+
+- Quality learns from explicit 1–5 ratings. Missing feedback stays unknown; successful runs do not automatically receive a positive quality label.
+- Speed learns from every successful run's measured execution time. Reliability learns from every recorded success or provider/processing failure. Invalid-input rejections are excluded.
+- Expected reward is `P(success) × (wQ × quality + wC × cost efficiency + wS × speed efficiency)`. Components are recombined with the current preferences, so older ratings remain useful when priorities change. Listed prices are used even for free trials.
+- Recent evidence gets more weight: observations halve in weight after 100 subsequent attempts for the same capability. Other capabilities do not age that evidence. The active window contains the latest 2,000 attempts per account. Static mode preserves the catalog order; adaptive mode falls back to it when eligible agents lack observations or only one option exists.
+
+The component LinUCB variant adds a bounded optimistic exploration bonus. This is an engineering heuristic, not a calibrated confidence interval or an implementation of the formal D-LinUCB confidence bound. Observations rebuild policy state on demand; a delayed rating adds a quality label to the original attempt without duplicating speed or reliability evidence. New observations snapshot catalog priors and the recommendation at execution time. Existing observations are still usable without a migration; legacy component priors come from the current registry. No new model packages or external calls are required.
+
+The live dashboard shows signal counts, rating coverage, recent reward trends and up to ten latest unrated outputs with links to review and rate them. Rewards are shown in execution order and may change when delayed ratings arrive. Actual actions are user-selected; logged recommendation scores are not action propensities. Live averages are descriptive and do not provide unbiased off-policy evaluation or prove improvement over the static policy. Ratings may be selectively missing, and context currently consists of preferences, budget and discovery-request length rather than file contents or semantic embeddings.
+
+The simulation runs the same component learner on three artificial agents, comparing it with static ranking, uniform random selection and an expected-reward oracle. Choose stable performance or a quality/speed/reliability shift halfway through each run. All policies face the same generated tasks and outcomes; only the adaptive policy's selected outcomes update its models. The learner sees noisy ratings and outcomes, never the hidden expected rewards used for evaluation. Charts report mean expected reward and cumulative pseudo-regret (missed expected reward versus the best agent for each task), averaged over independent seeds. A paired Student-t interval summarizes the adaptive-minus-static difference across seeds; it is approximate, unavailable for one seed, and says nothing about real-world agent performance. JSON exports include controls, curves, per-seed metrics and total selections across all seeds.
+
+The authenticated API contracts are available in `/docs` and defined in `backend/app/schemas/learning.py`:
+
+- `GET /api/marketplace/learning` returns account-scoped observations, signal counts and pending feedback. `updates` still counts complete rewards; `signal_updates` distinguishes quality, speed and reliability training samples.
+- `POST /api/marketplace/learning/simulate` accepts existing `episodes` (50–2,000), `seed`, `quality_weight`, `speed_weight` and `alpha`, plus `runs` (1–10, default 5), `scenario` (`stationary` or `drift`) and `half_life` (0–2,000; 0 disables forgetting, default 100). It never writes personal learning state, invokes agents, or spends credits. Results now aggregate across seeds; agent selection totals equal `episodes × runs` and `oracle` denotes expected optimal reward rather than hindsight realized outcomes.
+- `POST /api/marketplace/executions/{run_id}/feedback` accepts an integer `rating` from 1 to 5. Repeating the same rating is idempotent; changing a submitted rating returns 409. Other accounts cannot read or rate the run.
+
+Algorithm background: [Li et al., contextual LinUCB](https://arxiv.org/abs/1003.0146), [Russac et al., weighted linear bandits](https://arxiv.org/abs/1909.09146). The app's component model and bounded exploration rule are adaptations, not claims of those papers' regret guarantees.
+
 ## Docker development
 
 Copy `backend/.env.example` to `backend/.env` if it does not exist, then run `docker compose up --build` from the repository root. The frontend is available at http://localhost:5173 and the backend at http://localhost:8000.

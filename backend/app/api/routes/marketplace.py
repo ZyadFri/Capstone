@@ -18,6 +18,7 @@ from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, AgentProviderError, execute_agent
 from app.services.utility_agents import UtilityError
 from app.services import learning, studio
+from app.schemas.learning import RatingInput, SimulationInput, SimulationResult, LearningDashboard
 
 router = APIRouter(prefix="/marketplace", tags=["AI agent marketplace"])
 MAX_FILE = 10 * 1024 * 1024
@@ -72,7 +73,7 @@ def run_payload(row, db=None):
     telemetry = db.query(LearningObservation).filter_by(execution_id=row.id).first() if db is not None else None
     discovery = db.get(DiscoveryRequest,row.discovery_id) if db is not None else None
     studio_kind = discovery.interpretation.get("studio_kind") if discovery else None
-    return {"studio_kind":studio_kind,"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry)} if telemetry else None,
+    return {"studio_kind":studio_kind,"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry),"decision":telemetry.context.get("decision")} if telemetry else None,
             "id": row.id, "discovery_id": row.discovery_id, "task_id": row.task_id,
             "agent_id": row.agent_id, "mode": row.mode, "charged_credits": row.charged_units / 10,
             "result": row.result, "created_at": row.created_at.isoformat()}
@@ -215,11 +216,14 @@ def run_agent(
         if not text.strip() or len(text) > MAX_TEXT:
             raise HTTPException(422, "Provide 1–100,000 characters of source text")
     language = language or row.interpretation.get("language") or "French"
+    candidates = learning.adaptive_rank(rank_agents(task, row.preferences), task, row.preferences,
+                                       len(row.request), learning.fit(learning.recent(db, user.id)))
+    decision = learning.decision_snapshot(candidates, agent_id, row.preferences)
     # Actual elapsed time covers the selected engine, not the discovery request.
     started = perf_counter()
     def failed_attempt():
         db.add(learning.observation(user.id, None, agent, task, row.preferences, len(row.request),
-                                   (perf_counter()-started)*1000, 0, "failed"))
+                                   (perf_counter()-started)*1000, 0, "failed", decision))
         db.commit()
 
     # The selector is not involved in execution. Only this explicitly requested agent runs.
@@ -251,7 +255,7 @@ def run_agent(
     try:
         db.flush()
         db.add(learning.observation(user.id, execution.id, agent, task, row.preferences, len(row.request),
-                                    elapsed_ms, charge, "success"))
+                                    elapsed_ms, charge, "success", decision))
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -270,24 +274,12 @@ def get_execution(run_id: str, user: User = Depends(get_current_user), db: Sessi
     return run_payload(row, db)
 
 
-class RatingInput(BaseModel):
-    rating: int = Field(ge=1, le=5)
-
-
-class SimulationInput(BaseModel):
-    episodes: int = Field(default=500, ge=50, le=2000)
-    seed: int = Field(default=42, ge=0, le=1000000)
-    quality_weight: int = Field(default=50, ge=0, le=100)
-    speed_weight: int = Field(default=30, ge=0, le=100)
-    alpha: float = Field(default=learning.ALPHA, ge=0, le=1, allow_inf_nan=False)
-
-
-@router.get("/learning")
+@router.get("/learning", response_model=LearningDashboard)
 def learning_dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return learning.dashboard(learning.recent(db, user.id))
 
 
-@router.post("/learning/simulate")
+@router.post("/learning/simulate", response_model=SimulationResult)
 def learning_simulate(body: SimulationInput, user: User = Depends(get_current_user)):
     return learning.simulate(**body.model_dump())
 
