@@ -1,12 +1,12 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 const dir=mkdtempSync(join(tmpdir(),'promptly-studio-'))
-const backend=spawn('python',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8001'],{
+const backend=spawn('python',['-m','uvicorn','--app-dir','tests','guided_browser_server:app','--host','127.0.0.1','--port','8001'],{
   cwd:'../backend',stdio:'inherit',env:{...process.env,DATABASE_URL:'sqlite:///'+join(dir,'test.db'),
   SECRET_KEY:'ci-studio-only-signing-key-not-for-production',OPENAI_API_KEY:'',APP_ENV:'development'}
 })
@@ -99,6 +99,61 @@ try {
   await page.getByRole('heading',{name:'Workflow Studio'}).waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No mobile workflow overflow')
   await page.screenshot({path:'visual-output/workflow-mobile.png',fullPage:true})
+  await page.setViewportSize({width:1440,height:980})
+  // Guided orchestrator: actual local PDF extraction, summary, and report.
+  await page.goto(url+'/marketplace')
+  await page.getByLabel('Your request').fill('Extract my PDF, summarize it and create a PDF report')
+  await page.getByLabel('Expected input').selectOption('pdf')
+  await page.getByRole('button',{name:'Understand my request'}).click()
+  await page.getByRole('button',{name:'Confirm & find agents'}).click()
+  await page.getByRole('heading',{name:'Choose your complete workflow'}).waitFor()
+  const confirm=page.getByRole('button',{name:'Confirm all agents & provide inputs'})
+  assert(await confirm.isDisabled())
+  await page.getByRole('button',{name:'Select Paper to Dataset free trial for step 1'}).click()
+  assert(await confirm.isDisabled())
+  await page.getByRole('button',{name:'Select Signal Summary paid for step 2'}).click()
+  assert(await confirm.isDisabled())
+  await page.getByRole('button',{name:'Select DocForge paid for step 3'}).click()
+  await confirm.click()
+  await page.getByRole('heading',{name:'Your execution workflow'}).waitFor()
+  const pdf=execFileSync('python',['-c',"import fitz,sys; d=fitz.open(); p=d.new_page(); p.insert_text((72,72),'Unique ALPHA research: water usage fell by 25 percent. The control group had no change.',fontsize=10); sys.stdout.buffer.write(d.tobytes())"],{cwd:'../backend'})
+  await page.getByLabel('Upload PDF for step 1').setInputFiles({name:'research.pdf',mimeType:'application/pdf',buffer:pdf})
+  await page.getByLabel('Document format').selectOption('PDF')
+  await page.getByLabel('Document title').fill('Research report')
+  assert.equal(await page.locator('input[type=file]').count(),1)
+  await page.getByRole('button',{name:'Save all inputs & review first step'}).click()
+  await page.getByRole('button',{name:'Start workflow · run Paper to Dataset'}).click()
+  await page.getByRole('heading',{name:'Latest output · Paper to Dataset'}).waitFor()
+  assert.match(await page.getByTestId('output-task-1').textContent(),/Unique ALPHA/)
+  const guideUrl=page.url(), did=guideUrl.split('/').pop()
+  const guide=async()=> (await page.request.get(url+'/api/marketplace/discoveries/'+did+'/guided',{headers})).json()
+  let progress=await guide()
+  assert.equal(progress.next_task_id,'task-2')
+  assert.equal(progress.steps[1].run,null)
+  assert.equal(progress.charged_credits,0)
+  await page.screenshot({path:'visual-output/guided-awaiting-approval.png',fullPage:true})
+  await page.reload()
+  await page.getByRole('button',{name:'Approve & run Signal Summary'}).waitFor()
+  assert.equal(page.url(),guideUrl)
+  await page.getByRole('button',{name:'Approve & run Signal Summary'}).click()
+  await page.getByRole('heading',{name:'Latest output · Signal Summary'}).waitFor()
+  progress=await guide()
+  assert.equal(progress.steps[1].run.result.source_characters,progress.steps[0].run.result.text.length)
+  assert.equal(progress.steps[2].run,null)
+  assert.equal(progress.charged_credits,1.8)
+  await page.getByRole('button',{name:'Approve & run DocForge'}).click()
+  await page.getByRole('heading',{name:'Workflow completed'}).waitFor()
+  const fileDownload=page.waitForEvent('download')
+  await page.getByRole('button',{name:'Download document.pdf'}).click()
+  assert.equal((await fileDownload).suggestedFilename(),'document.pdf')
+  progress=await guide()
+  assert.equal(progress.next_task_id,null);assert.equal(progress.charged_credits,3.6)
+  assert.equal((await (await page.request.get(url+'/api/marketplace/wallet',{headers})).json()).balance,188.1)
+  await page.getByRole('link',{name:'Pause / return to orchestrator'}).click()
+  await page.getByRole('link',{name:/Extract my PDF, summarize it and create a PDF report/}).click()
+  await page.getByRole('heading',{name:'Workflow completed'}).waitFor()
+  await page.screenshot({path:'visual-output/guided-completed.png',fullPage:true})
+  console.log('GUIDED REAL E2E PASSED: select all, one PDF upload, explicit approval per step, actual predecessor text, reload, final PDF, exact credits.')
   assert.deepEqual(errors,[])
   console.log('REAL STUDIO E2E PASSED: registration, approved DAG, PDF artifact, saved plan, Arena ratings, 191.7 credits, 6 attempts, Pareto constraint and mobile navigation.')
 } finally {
