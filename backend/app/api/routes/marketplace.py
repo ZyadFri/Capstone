@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
-from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User, LearningObservation
+from app.db.models import AgentExecution, CreditWallet, DiscoveryRequest, User, LearningObservation, GuidedPlan
 from app.services.agent_orchestrator import AGENTS, REGISTRY, public_agent, rank_agents
 from app.services.llm_interpreter import InterpreterError, interpret
 from app.services.agent_execution import Asset, AgentProviderError, execute_agent
@@ -73,7 +73,8 @@ def run_payload(row, db=None):
     telemetry = db.query(LearningObservation).filter_by(execution_id=row.id).first() if db is not None else None
     discovery = db.get(DiscoveryRequest,row.discovery_id) if db is not None else None
     studio_kind = discovery.interpretation.get("studio_kind") if discovery else None
-    return {"studio_kind":studio_kind,"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry),"decision":telemetry.context.get("decision")} if telemetry else None,
+    guided = db.get(GuidedPlan, row.discovery_id) is not None if db is not None else False
+    return {"guided_plan":guided,"studio_kind":studio_kind,"learning": {"elapsed_ms":telemetry.elapsed_ms,"rating":telemetry.rating,"reward":learning.observed_reward(telemetry),"decision":telemetry.context.get("decision")} if telemetry else None,
             "id": row.id, "discovery_id": row.discovery_id, "task_id": row.task_id,
             "agent_id": row.agent_id, "mode": row.mode, "charged_credits": row.charged_units / 10,
             "result": row.result, "created_at": row.created_at.isoformat()}
@@ -88,7 +89,7 @@ def discovery_payload(db, row):
             matches = learning.adaptive_rank(rank_agents(task, row.preferences), task, row.preferences, len(row.request), policy)
             groups.append({"task": task, "agents": [{**a, "trial_available": a["id"] not in trial_ids} for a in matches]})
     runs = db.query(AgentExecution).filter_by(discovery_id=row.id, user_id=row.user_id).order_by(AgentExecution.created_at.desc()).all() if row.confirmed else []
-    return {"id": row.id, "request": row.request, "preferences": row.preferences,
+    return {"guided_plan": db.get(GuidedPlan, row.id) is not None, "id": row.id, "request": row.request, "preferences": row.preferences,
             "interpretation": row.interpretation, "confirmed": row.confirmed,
             "groups": groups, "runs": [run_payload(run, db) for run in runs]}
 
@@ -165,6 +166,16 @@ def run_agent(
     source_run_id: str = Form(default=""), options: str = Form(default="{}"), file: UploadFile | None = File(default=None),
     user: User = Depends(get_current_user), db: Session = Depends(get_db),
 ):
+    row = owned_discovery(db, user.id, discovery_id)
+    if not row.interpretation.get("studio_kind") and (db.get(GuidedPlan, discovery_id) is not None or len(row.interpretation["tasks"]) > 1):
+        raise HTTPException(409, "Select all agents and use the guided workflow")
+    return execute_selected(discovery_id, task_id, agent_id, mode, request_key, text, language,
+                            source_run_id, options, file, user, db)
+
+
+def execute_selected(discovery_id, task_id, agent_id, mode, request_key, text, language,
+                     source_run_id, options, file, user, db):
+    # Internal shared executor. Guided routes supply frozen selections and verified inputs.
     row = owned_discovery(db, user.id, discovery_id)
     if not row.confirmed:
         raise HTTPException(409, "Confirm your interpretation first")

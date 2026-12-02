@@ -73,3 +73,13 @@ class LearningObservation(Base):
     outcome = Column(String(20), nullable=False)
     rating = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class GuidedPlan(Base):
+    """Frozen selections and server-owned initial inputs for a discovery."""
+    __tablename__ = "guided_plans"
+    discovery_id = Column(String(36), ForeignKey("discovery_requests.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    selections = Column(JSON, nullable=False)
+    inputs = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

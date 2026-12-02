@@ -52,7 +52,7 @@ def _request_model(request: str, input_type: str) -> Interpretation:
         "A clear task such as summarizing a text can be ready even when the actual file or source text will be provided later. "
         "Use explicit input format if supplied; explain conflicts or ask a question rather than silently substituting an incompatible format. "
         "For PDF summarization, extract PDF then summarize its text. For CSV analysis use analyze_csv; it outputs statistics, not text for chaining. "
-        "For a sequence, depends_on is the zero-based index of one earlier task, or null. Independent tasks use null. "
+        "For a sequence, depends_on is the zero-based index of one earlier task, or null. Independent tasks use null. Connect each downstream text operation to the preceding text-producing task when the user wants that output processed. For a PDF report from a summary, make_document depends on summarize or translate. Do not invent dependencies between incompatible output and input types. The user configures the document format before execution. "
         "Return at most six tasks, each with a specific short objective in the user's language. "
         "Never run, answer, summarize, or translate the request itself. No prices or invented agent IDs. "
         "Only return ready if every essential step is supported. The server handles budget, quality and speed ranking."

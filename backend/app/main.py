@@ -3,7 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import auth, marketplace, studio
+from app.api.routes import auth, marketplace, studio, guided
 from app.db.database import Base, apply_column_migrations, engine
 
 Base.metadata.create_all(bind=engine)
@@ -29,6 +29,7 @@ async def validation_error(_request: Request, exc: RequestValidationError):
 app.include_router(auth.router, prefix="/api")
 app.include_router(marketplace.router, prefix="/api")
 app.include_router(studio.router, prefix="/api")
+app.include_router(guided.router, prefix="/api")
 
 
 @app.get("/api/health")
