@@ -36,6 +36,8 @@ try {
   await page.getByRole('button',{name:'Create account'}).click()
   await page.getByRole('heading',{name:'Workflow Studio'}).waitFor()
   await page.getByRole('button',{name:'Validate & save plan'}).waitFor()
+  assert.equal(await page.getByLabel('Text to process').inputValue(),'')
+  await page.getByRole('button',{name:'Load local demo'}).click()
   await page.getByRole('button',{name:'Validate & save plan'}).click({timeout:15000})
   await page.getByRole('button',{name:'Approve 5.4 credits'}).waitFor()
   await page.getByRole('button',{name:'Approve 5.4 credits'}).click()
