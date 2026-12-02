@@ -1,24 +1,42 @@
-import { useMemo, useState } from 'react'
-import { ChevronDown, LogOut, Menu, Sparkles, User as UserIcon, WalletCards } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuthStore } from '../store/auth'
+import {useEffect,useRef,useState} from 'react'
+import {Bell,ChevronDown,LogOut,Menu,Search,Sparkles,UserRound,WalletCards,Workflow,Layers,ArrowRight,X,Clock} from 'lucide-react'
+import {Link,useLocation,useNavigate} from 'react-router-dom'
+import {useAuthStore} from '../store/auth'
 import Avatar from './Avatar'
-import { useWallet } from '../store/wallet'
+import {useWallet} from '../store/wallet'
+import {workspaceApi,type HistoryItem} from '../services/workspace'
+import {marketplaceApi,type MarketplaceAgent} from '../services/api'
 
-export default function TopNavbar() {
-  const { user, logout } = useAuthStore()
-  const balance = useWallet()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
-  const navigate = useNavigate()
-  const shortName = useMemo(() => (user?.full_name || user?.email || 'Creator').split(/\s+/)[0], [user])
-  return (
-    <header className="workspace-navbar relative z-50 h-[72px] shrink-0 bg-[#ffffff] px-2 pt-2 lg:px-3">
-      <div className="workspace-navbar-inner flex h-[58px] items-center rounded-[12px] border border-[#e1e1e3] bg-white px-4 shadow-xs lg:px-5">
-        <Link to="/" aria-label="Promptly home" className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[#8B1730] text-white"><Sparkles size={18} /></div><div><p className="font-display text-[18px] font-semibold tracking-[.06em] text-[#7a1b2e]">PROMPTLY</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-[.14em] text-[#818691]">AI agent marketplace</p></div></Link>
-        <div className="mx-auto hidden items-center gap-2 rounded-full border border-[#eaeaec] bg-[#fcfafb] px-4 py-2 text-[11px] text-slate-500 md:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#27a66f]" /> Personal agent workspace</div>
-        <div className="ml-auto flex items-center gap-2"><div className="hidden items-center gap-2 rounded-full border border-[#eaeaec] bg-[#fcfafb] px-3 py-2 text-[11px] font-semibold text-[#5d626b] sm:flex"><WalletCards size={14} className="text-[#8B1730]" /> {balance === null ? '—' : Number(balance.toFixed(1)).toLocaleString()} credits</div><div className="relative"><button onClick={() => setMenuOpen(!menuOpen)} className="flex items-center gap-2 rounded-full border border-[#eaeaec] bg-[#faf6f7] py-1 pl-1 pr-2.5"><Avatar user={user} size={34} /><span className="hidden text-[12px] font-semibold text-[#2e384b] sm:block">{shortName}</span><ChevronDown size={13} className="text-slate-400" /></button>{menuOpen && <><button aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenuOpen(false)} /><div className="absolute right-0 top-full z-20 mt-3 w-56 overflow-hidden rounded-2xl border border-[#e1e1e3] bg-white py-1.5 shadow-[0_18px_45px_-20px_rgba(30,20,25,.35)]"><button onClick={() => { setMenuOpen(false); navigate('/profile') }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[12px] text-slate-700 hover:bg-[#ffffff]"><UserIcon size={14} /> Profile</button><button onClick={() => { logout(); navigate('/') }} className="flex w-full items-center gap-2.5 border-t border-[#eaeaec] px-3.5 py-2.5 text-[12px] text-red-600 hover:bg-red-50"><LogOut size={14} /> Sign out</button></div></>}</div><div className="relative lg:hidden"><button type="button" aria-label="Open workspace navigation" aria-expanded={navOpen} className="rounded-lg p-2 text-[#8b1730]" onClick={()=>setNavOpen(v=>!v)}><Menu size={20}/></button>{navOpen&&<><button aria-label="Close workspace navigation" className="fixed inset-0 z-10 cursor-default" onClick={()=>setNavOpen(false)}/><nav className="absolute right-0 top-full z-20 mt-3 w-48 rounded-xl border bg-white p-2 shadow-lg" aria-label="Workspace navigation">{[['/','Home'],['/marketplace','Orchestrator'],['/agents','Agent registry'],['/workflow','Workflow Studio'],['/optimization','Optimization Lab'],['/arena','Agent Arena'],['/learning','Learning Lab'],['/profile','Profile']].map(([url,label])=><Link key={url} to={url} onClick={()=>setNavOpen(false)} className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#8b1730] hover:bg-[#ffffff]">{label}</Link>)}</nav></>}</div></div>
-      </div>
-    </header>
-  )
+const destinations=[['/','Home'],['/marketplace','Orchestrator'],['/agents','Agent registry'],['/workflow','Workflow Studio'],['/optimization','Optimization Lab'],['/arena','Agent Arena'],['/learning','Learning Lab'],['/?history=1','History'],['/profile','Profile']] as const
+type Panel='search'|'activity'|'profile'|'navigation'|null
+export default function TopNavbar(){
+  const {user,logout}=useAuthStore(),balance=useWallet(),location=useLocation(),navigate=useNavigate()
+  const [panel,setPanel]=useState<Panel>(null),[query,setQuery]=useState(''),[history,setHistory]=useState<HistoryItem[]>([]),[agents,setAgents]=useState<MarketplaceAgent[]>([]),[busy,setBusy]=useState(false),[issue,setIssue]=useState('')
+  const searchRef=useRef<HTMLInputElement>(null)
+  const shortName=(user?.full_name||user?.email||'Creator').split(/\s+/)[0]
+  useEffect(()=>{setPanel(null)},[location.pathname,location.search])
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPanel('search')}else if(e.key==='Escape')setPanel(null)};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[])
+  useEffect(()=>{if(panel==='search')searchRef.current?.focus()},[panel])
+  useEffect(()=>{if(panel!=='search'&&panel!=='activity')return;let active=true;setBusy(true);setIssue('');const load=panel==='search'?Promise.all([workspaceApi.get(),marketplaceApi.agents()]):Promise.all([workspaceApi.get(),Promise.resolve([] as MarketplaceAgent[])]);load.then(([w,a])=>{if(active){setHistory(w.history);setAgents(a)}}).catch(()=>{if(active)setIssue('Could not load activity or search results. Reopen to retry.')}).finally(()=>{if(active)setBusy(false)});return()=>{active=false}},[panel,user?.id])
+  const q=query.trim().toLowerCase()
+  const matches=history.filter(h=>!q||[h.title,...h.agents].join(' ').toLowerCase().includes(q)).slice(0,5)
+  const agentMatches=q?agents.filter(a=>[a.name,a.description,...a.capabilities].join(' ').toLowerCase().includes(q)).slice(0,5):[]
+  const navMatches=destinations.filter(([,label])=>!q||label.toLowerCase().includes(q)).slice(0,5)
+  const go=(url:string)=>{setPanel(null);navigate(url)}
+  return <header className="workspace-navbar app-topbar"><div className="workspace-navbar-inner app-topbar-inner">
+    <Link to="/" aria-label="Promptly home" className="app-brand"><span className="app-brand-mark"><Sparkles size={21}/></span><strong>PROMPTLY</strong><span className="app-brand-divider"/><span className="app-brand-description">AI Agent Marketplace</span></Link>
+    <button className="app-search-trigger" aria-label="Search workspace" onClick={()=>{setQuery('');setPanel('search')}}><Search size={19}/><span>Search for agents, workflows, or results...</span><kbd>Ctrl + K</kbd></button>
+    <div className="app-top-actions">
+      <button className="app-top-icon" aria-label="Recent activity" aria-expanded={panel==='activity'} onClick={()=>setPanel(panel==='activity'?null:'activity')}><Bell size={20}/></button>
+      <div className="app-wallet"><WalletCards size={17}/><b>{balance===null?'—':Number(balance.toFixed(1)).toLocaleString()} credits</b></div>
+      <span className="app-user-divider"/>
+      <button className="app-user" aria-label="Account menu" aria-expanded={panel==='profile'} onClick={()=>setPanel(panel==='profile'?null:'profile')}><Avatar user={user} size={36}/><span>{shortName}</span><ChevronDown size={15}/></button>
+      <button className="app-mobile-nav" aria-label="Open workspace navigation" aria-expanded={panel==='navigation'} onClick={()=>setPanel(panel==='navigation'?null:'navigation')}><Menu size={22}/></button>
+    </div>
+    {panel&&<button className="app-overlay" aria-label="Close menu" onClick={()=>setPanel(null)}/>}
+    {panel==='profile'&&<div className="app-popover app-account"><div className="app-account-label"><strong>{user?.full_name}</strong><small>{user?.email}</small></div><button onClick={()=>go('/profile')}><UserRound size={17}/> Profile & settings</button><button className="app-signout" onClick={()=>{setPanel(null);logout();navigate('/')}}><LogOut size={17}/> Sign out</button></div>}
+    {panel==='navigation'&&<nav className="app-popover app-mobile-menu" aria-label="Workspace navigation">{destinations.map(([url,label])=><Link to={url} key={url} onClick={()=>setPanel(null)}>{label}</Link>)}</nav>}
+    {panel==='activity'&&<div className="app-popover app-activity"><h2>Recent activity</h2><p>Latest saved activity from your workspace.</p>{busy?<p>Loading…</p>:issue?<p role="alert">{issue}</p>:history.length?history.slice(0,5).map(h=><button key={h.id} onClick={()=>go(h.href)}><Clock size={16}/><span><b>{h.title}</b><small>{h.status.replaceAll('_',' ')} · {new Date(h.updated_at).toLocaleDateString()}</small></span><ArrowRight size={15}/></button>):<p>No activity yet.</p>}<button className="app-pop-link" onClick={()=>go('/?history=1')}>View all activity <ArrowRight size={15}/></button></div>}
+    {panel==='search'&&<div className="app-popover app-search-pop" role="dialog" aria-label="Search agents and workflows"><div className="app-search-input"><Search size={20}/><input ref={searchRef} aria-label="Global search" placeholder="Search agents, workflows, or results..." value={query} onChange={e=>setQuery(e.target.value)}/><button aria-label="Close search" onClick={()=>setPanel(null)}><X size={18}/></button></div><div className="app-search-results">{busy&&<p>Loading…</p>}{issue&&<p role="alert">{issue}</p>}{navMatches.length>0&&<><h3>Go to</h3>{navMatches.map(([url,label])=><button key={url} onClick={()=>go(url)}><ArrowRight size={15}/><span>{label}</span></button>)}</>}{matches.length>0&&<><h3>Workflows & results</h3>{matches.map(h=><button key={h.id} onClick={()=>go(h.href)}><Workflow size={16}/><span><b>{h.title}</b><small>{h.agents.join(' · ')}</small></span></button>)}</>}{agentMatches.length>0&&<><h3>Agents</h3>{agentMatches.map(a=><button key={a.id} onClick={()=>go('/agents?q='+encodeURIComponent(a.name))}><Layers size={16}/><span><b>{a.name}</b><small>{a.description}</small></span></button>)}</>}{!busy&&!issue&&q&&!matches.length&&!agentMatches.length&&!navMatches.length&&<p>No matching agents or workflows.</p>}</div></div>}
+  </div></header>
 }

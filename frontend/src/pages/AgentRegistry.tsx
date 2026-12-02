@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, AudioWaveform, Bookmark, CheckCircle2, Code2, Database, Eye, FileText, LayoutGrid, Layers, List, Search, Sigma, Sparkles, Star, Zap, BarChart3, Loader2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { marketplaceApi, type MarketplaceAgent } from '../services/api'
 import { agentPhoto } from '../services/agentPhotos'
 import { authError } from '../services/authErrors'
@@ -66,12 +66,14 @@ function RegistryCard({agent,saved,onSave}:{agent:MarketplaceAgent;saved:boolean
   </article>
 }
 export default function AgentRegistry(){
+  const [params]=useSearchParams()
   const userId=useAuthStore(s=>s.user?.id)
   const saveKey='promptly-registry-saved-'+(userId??'guest')
   const [agents,setAgents]=useState<MarketplaceAgent[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
-  const [query,setQuery]=useState(''),[category,setCategory]=useState('all'),[sort,setSort]=useState('relevance'),[view,setView]=useState<'grid'|'list'>('grid'),[savedOnly,setSavedOnly]=useState(false)
+  const [query,setQuery]=useState(params.get('q')||''),[category,setCategory]=useState('all'),[sort,setSort]=useState('relevance'),[view,setView]=useState<'grid'|'list'>('grid'),[savedOnly,setSavedOnly]=useState(false)
   const [saved,setSaved]=useState<string[]>(()=>readSaved(saveKey))
   useEffect(()=>{setSaved(readSaved(saveKey))},[saveKey])
+  useEffect(()=>{setQuery(params.get('q')||'')},[params])
   useEffect(()=>{let active=true;marketplaceApi.agents().then(a=>{if(active)setAgents(a)}).catch(e=>{if(active)setError(authError(e,'Could not load agents'))}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
   function toggleSaved(id:string){setSaved(current=>{const next=current.includes(id)?current.filter(x=>x!==id):[...current,id];try{localStorage.setItem(saveKey,JSON.stringify(next))}catch{}return next})}
   const active=agents.filter(a=>a.available!==false)

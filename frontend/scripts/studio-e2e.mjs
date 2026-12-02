@@ -138,7 +138,7 @@ try {
   await page.getByRole('heading',{name:'My Workspace'}).waitFor()
   await page.getByTestId('workspace-history-item').first().waitFor()
   assert.equal(await page.getByTestId('workspace-history-item').count(),3)
-  await page.getByLabel('Workflow status').selectOption('in_progress')
+  await page.getByRole('group',{name:'Filter by status'}).getByRole('button',{name:'In progress'}).click()
   assert.equal(await page.getByTestId('workspace-history-item').count(),1)
   const partial=page.getByTestId('workspace-history-item').first()
   assert.match(await partial.textContent(),/1\/3/)
