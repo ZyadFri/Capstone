@@ -10,10 +10,10 @@ const percent=(v:number|null|undefined)=>v==null?'—':(v*100).toFixed(1)+'%'
 const points=(v:number)=>(v>=0?'+':'')+(v*100).toFixed(1)+' pp'
 const display=(id:string)=>id.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())
 const policies:Array<{key:keyof PolicyValues;name:string;color:string}>=[
-  {key:'adaptive',name:'Adaptive LinUCB',color:'#8b1730'},
-  {key:'static',name:'Static ranking',color:'#ae879c'},
+  {key:'adaptive',name:'Adaptive LinUCB',color:'#7a1b2e'},
+  {key:'static',name:'Static ranking',color:'#818691'},
   {key:'random',name:'Uniform random',color:'#248370'},
-  {key:'oracle',name:'Expected-reward oracle',color:'#6156a0'},
+  {key:'oracle',name:'Expected-reward oracle',color:'#626873'},
 ]
 type Series={name:string;color:string;points:Array<{x:number;y:number}>}
 function Chart({series,label,percentage=true,changeEpisode}:{series:Series[];label:string;percentage?:boolean;changeEpisode?:number|null}){
@@ -23,8 +23,8 @@ function Chart({series,label,percentage=true,changeEpisode}:{series:Series[];lab
   return <div className="lab-chart">
     <div className="lab-legend">{series.map(s=><span key={s.name}><i style={{background:s.color}}/>{s.name}</span>)}</div>
     <svg viewBox="0 0 760 248" role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
-      {[0,.25,.5,.75,1].map(v=><g key={v}><line x1="49" y1={216-v*193} x2="734" y2={216-v*193} stroke="#e9dce3" strokeDasharray="4 4"/><text x="38" y={220-v*193} textAnchor="end" fill="#766578" fontSize="11">{percentage?Math.round(v*100)+'%':(v*maxY).toFixed(0)}</text></g>)}
-      {[0,.25,.5,.75,1].map(v=><text key={v} x={49+685*v} y="238" textAnchor="middle" fill="#766578" fontSize="11">{Math.round(v*maxX)}</text>)}
+      {[0,.25,.5,.75,1].map(v=><g key={v}><line x1="49" y1={216-v*193} x2="734" y2={216-v*193} stroke="#e1e1e3" strokeDasharray="4 4"/><text x="38" y={220-v*193} textAnchor="end" fill="#626873" fontSize="11">{percentage?Math.round(v*100)+'%':(v*maxY).toFixed(0)}</text></g>)}
+      {[0,.25,.5,.75,1].map(v=><text key={v} x={49+685*v} y="238" textAnchor="middle" fill="#626873" fontSize="11">{Math.round(v*maxX)}</text>)}
       {changeEpisode!=null&&<g><line x1={point({x:changeEpisode,y:0})[0]} x2={point({x:changeEpisode,y:0})[0]} y1="23" y2="216" stroke="#87613b" strokeDasharray="5 4"/><text x={point({x:changeEpisode,y:0})[0]+6} y="17" fill="#87613b" fontSize="11">Performance changes</text></g>}
       {series.map(s=><g key={s.name}><polyline points={s.points.map(p=>point(p).join(',')).join(' ')} fill="none" stroke={s.color} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round"/>{s.points.length===1&&<circle cx={point(s.points[0])[0]} cy={point(s.points[0])[1]} r="4" fill={s.color}/>}</g>)}
     </svg>
@@ -55,7 +55,7 @@ export default function LearningLab(){
     catch(e){setSimError(authError(e,'Simulation failed'))}finally{setBusy(false)}
   }
   const q=(1-config.speed_weight/100)*config.quality_weight,c=(1-config.speed_weight/100)*(100-config.quality_weight),s=config.speed_weight
-  const rewardWeights=[{name:'Quality',value:q,color:'#8b1730'},{name:'Cost',value:c,color:'#ba7595'},{name:'Speed',value:s,color:'#6156a0'}]
+  const rewardWeights=[{name:'Quality',value:q,color:'#7a1b2e'},{name:'Cost',value:c,color:'#818691'},{name:'Speed',value:s,color:'#626873'}]
   const delta=sim?sim.final.adaptive-sim.final.static:0
   const stale=!!sim&&usedConfig!==JSON.stringify(config)
   return <div className="lab-page">
@@ -112,7 +112,7 @@ export default function LearningLab(){
       <div className="lab-live-metrics"><Metric Icon={Activity} label="Recorded attempts" value={stats?.attempts??'—'} note="Reliability observations"/><Metric Icon={CheckCircle2} label="Success rate" value={stats?.attempts?percent(stats.successes/stats.attempts):'—'} note="Observed completion"/><Metric Icon={Star} label="Feedback coverage" value={percent(stats?.feedback_coverage)} note="Successful outputs with ratings"/><Metric Icon={Brain} label="Average reward" value={percent(stats?.average_reward)} note="Rated results + recorded failures"/></div>
       <div className="lab-live-grid">
         <section className="lab-panel"><div className="lab-panel-heading"><div><h2>Observed learning history</h2><p>Complete rewards in execution order; late ratings fill earlier observations.</p></div><TrendingUp size={22}/></div>
-          {stats?.timeline.length?<Chart label="Real observed rewards" series={[{name:'Running mean',color:'#8b1730',points:stats.timeline.map(p=>({x:p.step,y:p.average}))},{name:'Recent 20 rewards',color:'#6156a0',points:stats.timeline.map(p=>({x:p.step,y:p.recent_average}))},{name:'Observed reward',color:'#ae879c',points:stats.timeline.map(p=>({x:p.step,y:p.reward}))}]}/>:<div className="lab-empty"><Activity size={36}/><h3>No learning updates yet</h3><p>{stats?.attempts?'Speed and reliability are already learning. Rate a successful output to add its complete reward.':'Run an agent and rate its output to start learning.'}</p><Link className="lab-button" to="/marketplace">Try an agent <ArrowRight size={16}/></Link></div>}
+          {stats?.timeline.length?<Chart label="Real observed rewards" series={[{name:'Running mean',color:'#7a1b2e',points:stats.timeline.map(p=>({x:p.step,y:p.average}))},{name:'Recent 20 rewards',color:'#626873',points:stats.timeline.map(p=>({x:p.step,y:p.recent_average}))},{name:'Observed reward',color:'#818691',points:stats.timeline.map(p=>({x:p.step,y:p.reward}))}]}/>:<div className="lab-empty"><Activity size={36}/><h3>No learning updates yet</h3><p>{stats?.attempts?'Speed and reliability are already learning. Rate a successful output to add its complete reward.':'Run an agent and rate its output to start learning.'}</p><Link className="lab-button" to="/marketplace">Try an agent <ArrowRight size={16}/></Link></div>}
           <p className="lab-small">Only chosen-agent outcomes are observed. These averages do not establish a causal improvement over static ranking. The model uses the latest {stats?.history_limit??2000} attempts; older evidence fades by half after {stats?.half_life??100} comparable attempts.</p>
         </section>
         <section className="lab-panel"><div className="lab-panel-heading"><div><h2>Feedback & policy</h2><p>Separate signals, shared preferences.</p></div><Brain size={23}/></div>

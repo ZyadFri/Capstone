@@ -211,7 +211,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving || !dirty}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#8B1730] px-5 py-2.5 text-[12.5px] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(139,23,48,.85)] transition-colors hover:bg-[#751329] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#8B1730] px-5 py-2.5 text-[12.5px] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(139,23,48,.85)] transition-colors hover:bg-[#7a1b2e] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 Save changes

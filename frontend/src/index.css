@@ -18,22 +18,19 @@
 
 :root {
   /* --- surfaces / text --------------------------------------------------- */
-  --canvas: #FCFCFC;
-  /* A faint pink tint (not pure white) so the page background reads as one
-     continuous surface with the pink-tinted top navbar instead of a hard
-     white/pink seam right under it — cards/panels stay --card: #FFFFFF, so
-     they still pop against this. */
-  --background: #FFF8F9;
-  --foreground: #17131A;
+  --canvas: #FFFFFF;
+  /* Neutral white workspace; cards use hairline borders for separation. */
+  --background: #FFFFFF;
+  --foreground: #25272c;
 
   --card: #FFFFFF;
   --popover: #FFFFFF;
   --elevated: #FFFFFF;
 
-  --primary: #7A1B2E;
+  --primary: #7a1b2e;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #661523;
-  --primary-active: #4E0F1C;
+  --primary-hover: #7a1b2e;
+  --primary-active: #3f444c;
 
   --secondary: #F4F4F5;
   --secondary-foreground: #26282C;
@@ -43,7 +40,7 @@
   --subtle-foreground: #8F949C;
 
   --accent: #F4F4F5;
-  --accent-foreground: #17131A;
+  --accent-foreground: #25272c;
 
   --destructive: #C0362C;
   --destructive-foreground: #FFFFFF;
@@ -57,17 +54,17 @@
   --border: #E9E9EC;
   --border-strong: #D6D7DB;
   --input: #E0E1E5;
-  --ring: #7A1B2E;
+  --ring: #7a1b2e;
 
-  --sidebar: #FCFAFA;
+  --sidebar: #FFFFFF;
   --sidebar-foreground: #3F444C;
-  --sidebar-border: #EEE7E8;
+  --sidebar-border: #E5E7EB;
 
   /* --- type ---------------------------------------------------------------
      Fonts are loaded directly via index.html's Google Fonts link (this is a
      Vite app, not Next.js — no next/font CSS-variable indirection needed). */
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: 'Source Serif 4', Georgia, "Times New Roman", serif;
+  --font-display: var(--font-sans);
   --font-mono: 'JetBrains Mono', ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   /* --- radius --------------------------------------------------------------
@@ -178,9 +175,9 @@
      so it reads as a physical raised surface rather than a flat rectangle. */
   .surface, .card {
     position: relative;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    background: #FFFFFF;
+    
+    
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -199,9 +196,9 @@
 
   .surface-interactive {
     position: relative;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    background: #FFFFFF;
+    
+    
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -235,15 +232,15 @@
   .badge-approved  { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #E7F3ED; color: #157F52; border: 1px solid #C7E4D6; }
   .badge-rejected  { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #FBEAE8; color: #C0362C; border: 1px solid #F1CDC8; }
   .badge-edited    { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #EAF0F8; color: #2E5FA3; border: 1px solid #CCDBEE; }
-  .badge-extracted { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #F1EBF8; color: #6B3FA0; border: 1px solid #DCCBEE; }
+  .badge-extracted { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #f6f6f8; color: #626873; border: 1px solid #e1e1e3; }
   .badge-error     { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #FBEAE8; color: #C0362C; border: 1px solid #F1CDC8; }
   .badge-uploading { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold; background: #E7F0FA; color: #2E6FA3; border: 1px solid #C7DCF0; }
 
   .stat-card {
     @apply flex items-center gap-4 p-5;
     position: relative;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(16px) saturate(120%);
+    background: #FFFFFF;
+    
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -310,9 +307,7 @@
   /* --- marketing helpers (Login / Register hero) ------------------------ */
   .hero-glow {
     background:
-      radial-gradient(52% 46% at 50% -4%, rgba(122, 27, 46, 0.5), transparent 72%),
-      radial-gradient(34% 38% at 22% 4%, rgba(110, 91, 255, 0.2), transparent 72%),
-      radial-gradient(34% 38% at 78% 6%, rgba(194, 85, 122, 0.22), transparent 72%);
+      radial-gradient(ellipse at top, rgba(90, 96, 110, 0.08), transparent 72%);
     filter: blur(48px);
   }
   .text-gradient-fade {
@@ -379,3 +374,11 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Shared enterprise surfaces. Page-specific status colors remain semantic. */
+.workspace-navbar { background:#fff; }
+.workspace-navbar-inner { border-color:#e5e7eb; box-shadow:0 1px 3px #17131a08; }
+.workspace-sidebar { background:#fff; border-color:#e5e7eb; }
+.workspace-main { background:#fff; }
+.workspace-sidebar a[aria-current='page'] { background:#f1e9eb; color:#7a1b2e; box-shadow:none; }
+.workspace-sidebar a[aria-current='page']:hover { background:#eadfe2; }

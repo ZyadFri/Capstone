@@ -1,0 +1,36 @@
+/* Promptly: white, charcoal and one burgundy accent.
+   Neutralize page chrome without changing the status or chart semantics. */
+:root { --primary:#7a1b2e; --background:#ffffff; --canvas:#ffffff; --sidebar:#ffffff; --border:#e5e7eb; --foreground:#202228; --muted-foreground:#626873; }
+.registry-shell .workspace-main,.registry-shell .workspace-sidebar,.registry-shell .workspace-navbar,.registry-shell .workspace-navbar-inner { background:#fff; border-color:#e5e7eb; }
+.registry-shell .workspace-sidebar::before { display:none; }
+.registry-shell .workspace-navbar-inner { border-radius:12px; box-shadow:0 1px 3px #17131a08; }
+.registry-shell .workspace-navbar { height:72px; padding:8px 12px 0; }
+.registry-shell .workspace-navbar-inner { height:58px; }
+.registry-shell .workspace-sidebar { width:240px; }
+.registry-ribbon { opacity:.22; }
+.registry-page { --reg-accent:#7a1b2e; --reg-ink:#202228; --reg-muted:#626873; --reg-border:#e5e7eb; }
+.registry-card,.registry-stat,.registry-toolbar { background:#fff; border-color:#e5e7eb; border-radius:12px; box-shadow:0 1px 3px #17131a08; }
+.registry-card:hover { border-color:#b8a0a7; box-shadow:0 3px 9px #17131a12; }
+.registry-stat-icon { background:#f3edf0; color:#7a1b2e; }
+.registry-photo { background:#e5e7eb; }
+.registry-use:not(:disabled),.registry-categories button.active,.landing-btn-primary,.landing-brand-icon,.studio-primary,.lab-button { background:#7a1b2e; box-shadow:none; }
+.registry-use:not(:disabled):hover,.landing-btn-primary:hover,.studio-primary:hover,.lab-button:hover { background:#661523; }
+.registry-price strong { color:#7a1b2e; }
+.studio-page { --st:#7a1b2e; --st-line:#e5e7eb; --st-muted:#626873; color:#25272c; }
+.lab-page { --lab:#7a1b2e; --lab-border:#e5e7eb; --lab-muted:#626873; color:#25272c; }
+.studio-page .studio-hero,.lab-page .lab-hero { background:linear-gradient(120deg,#f8f9fa,#eceef1); border-radius:14px; box-shadow:none; }
+.studio-hero-icon,.lab-hero-decoration { color:#818691; opacity:.32; box-shadow:0 0 0 18px #e0e2e680,0 0 0 35px #e5e7eb80; border-color:#c8cbd0; }
+.studio-page .studio-panel,.lab-page .lab-panel { border-radius:12px; background:#fff; box-shadow:0 1px 3px #17131a08; }
+.studio-hero h1,.lab-hero h1,.registry-heading h1,.ws-hero h1 { color:#202228; font-weight:700; }
+.studio-heading h2,.lab-panel h2 { color:#25272c; font-weight:650; }
+.studio-fields input:not([type=range]):not([type=checkbox]),.studio-fields textarea,.studio-fields select,.studio-saved select,.studio-competitor select,.lab-fields input[type=number] { background:#fff; border-color:#dfe2e6; color:#25272c; }
+.landing-page { background:#fff; --home-accent:#7a1b2e; --home-border:#e5e7eb; --home-ink:#202228; }
+.landing-page h1,.landing-page h2 { color:#202228; }
+.landing-device-ui { background:#f6f7f8; }
+.ws-history-card .ws-status.completed { color:#236745; background:#e6f4ec; }
+.ws-history-card .ws-status.in_progress { color:#915b18; background:#fff1d9; }
+/* Preserve chart series and status colors; selected navigation is the only
+   broad burgundy-tinted control surface. */
+.workspace-sidebar a[aria-current='page'] { background:#f1e9eb; color:#7a1b2e; box-shadow:none; }
+.workspace-main header:not(.workspace-navbar) { box-shadow:none; }
+@media(max-width:600px){.registry-shell .workspace-navbar{padding:8px 8px 0}}

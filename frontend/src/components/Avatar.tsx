@@ -41,7 +41,7 @@ export default function Avatar({ user, size = 32, className }: Props) {
       style={{ width: size, height: size, fontSize: Math.max(10, size * 0.4) }}
       className={clsx(
         'flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-sm',
-        'bg-[linear-gradient(135deg,#8B1730,#4E0F1C)]',
+        'bg-[linear-gradient(135deg,#8B1730,#3f444c)]',
         className,
       )}
     >

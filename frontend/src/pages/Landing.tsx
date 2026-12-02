@@ -24,7 +24,7 @@ function Ribbon() {
   return <div className="landing-ribbon" aria-hidden="true">
     <svg viewBox="0 0 1500 400" preserveAspectRatio="none">
       <defs>
-        <linearGradient id="home-ribbon" x1="0" y1=".8" x2="1" y2=".2"><stop stopColor="#f5dce5" stopOpacity=".2"/><stop offset=".5" stopColor="#d46d98" stopOpacity=".5"/><stop offset="1" stopColor="#a33460" stopOpacity=".32"/></linearGradient>
+        <linearGradient id="home-ribbon" x1="0" y1=".8" x2="1" y2=".2"><stop stopColor="#eaeaec" stopOpacity=".2"/><stop offset=".5" stopColor="#818691" stopOpacity=".5"/><stop offset="1" stopColor="#7a1b2e" stopOpacity=".32"/></linearGradient>
         <linearGradient id="home-thread"><stop stopColor="#fff" stopOpacity=".2"/><stop offset=".55" stopColor="#fff" stopOpacity=".6"/><stop offset="1" stopColor="#fff" stopOpacity=".2"/></linearGradient>
       </defs>
       <path d="M-80 150 C220 90 260 390 560 275 S930 90 1120 130 S1350 -10 1580 -5 L1580 95 C1340 50 1330 240 1100 210 S810 180 570 345 S200 190 -80 240Z" fill="url(#home-ribbon)"/>
